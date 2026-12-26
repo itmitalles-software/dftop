@@ -8,7 +8,7 @@
   <strong>Linux disk activity and storage use. Right in your terminal.</strong><br>
   All disks at once, per-process I/O, filesystems, <code>/home</code> sizes and F2 Setup —
   inspired by htop and nvtop, the disk counterpart of
-  <a href="https://github.com/itmitalles-de/nwtop">nwtop</a>.
+  <a href="https://github.com/itmitalles-software/nwtop">nwtop</a>.
 </p>
 
 <p align="center">
@@ -21,10 +21,10 @@
   <a href="https://disktop.wutz.io">Website</a> ·
   <a href="#install">Install</a> ·
   <a href="#keyboard">Keyboard</a> ·
-  <a href="https://github.com/itmitalles-de/dwtop">Source</a>
+  <a href="https://github.com/itmitalles-software/dwtop">Source</a>
 </p>
 
-**dwtop** (Disk Watch; formerly spctop and disktop) watches **used space across all your disks**.
+**dwtop** (Disk Watch) watches **used space across all your disks**.
 The main view combines used/free capacity, fill-level history and a filesystem
 table. Open Home to find large directories and watch growth between scans.
 Disk throughput, utilization and process I/O live in a separate **I/O** view,
@@ -40,16 +40,16 @@ one-time helper setup adds directory sizes below administrator-approved roots
 interface itself never gains privileges.
 
 <p align="center">
-  <img src="site/assets/disktop-demo.png" alt="dwtop terminal showing used space and fill-level history for every disk above the filesystem table" width="100%">
+  <img src="site/assets/dwtop-demo.png" alt="dwtop terminal showing used space and fill-level history for every disk above the filesystem table" width="100%">
   <br>
   <sub>Actual terminal output in explicit DEMO mode. Disks, rates and processes are synthetic.</sub>
 </p>
 
 | At a glance | Under your control |
 | --- | --- |
-| **All disks** | Used/free space, fill percentage and history per disk |
-| **Filesystems** | Capacity, used/free space and inodes; `*` marks home |
-| **Home sizes** | Background scan, drill-down, share of parent, growth between scans |
+| **All disks** | Used/free space, fill percentage, net Δ and history per disk |
+| **Filesystems** | Capacity, used/free space, inodes, sorting; Enter opens Home at that mount |
+| **Home sizes** | Background scan, drill-down, sorting, multi-root cache, growth between scans |
 | **I/O submenu** | Disk RD/WR/IO, IOPS, await and process I/O, when needed |
 | **F2 Setup** | Focus, refresh rate, colors, view, home path; save with F12 |
 
@@ -59,7 +59,7 @@ You need **Linux** and **Rust 1.88+**. The source is licensed under the
 [GNU GPL v3 or later](LICENSE).
 
 ```bash
-git clone https://github.com/itmitalles-de/dwtop.git
+git clone https://github.com/itmitalles-software/dwtop.git
 cd dwtop
 ./scripts/install.sh
 ./scripts/setup-helper.sh   # Optional, one-time administrator authentication.
@@ -102,9 +102,7 @@ file capabilities are only `CAP_DAC_READ_SEARCH` and `CAP_SYS_PTRACE`.
   `--allow-owner-change` is given.
 - **Scan roots:** the helper scans only directories at or below the absolute
   paths listed one per line in `/etc/dwtop/scan-roots` (`#` comments allowed);
-  when absent, `/etc/spctop/scan-roots`, then `/etc/disktop/scan-roots` is used.
-  Only when all three files are absent is `/home` the default. A present but
-  invalid higher-priority policy never falls back to a legacy policy. The file and its directories must be
+  when absent, `/home` is the default. The file and its directories must be
   root-owned and not writable by group or others, otherwise nothing is scanned
   with privileges. Policies must contain valid UTF-8 and at most 64 valid
   absolute roots. A malformed policy or one larger than 64 KiB is rejected
@@ -133,20 +131,16 @@ cleared at start.
 
 The UI starts the fixed helper over private stdin/stdout pipes with a bounded,
 versioned protocol: no service, port, or arbitrary file/command API. Replies have
-a deadline; a stalled, crashed, outdated or revoked helper is replaced by direct,
+a deadline; a stalled, crashed or revoked helper is replaced by direct,
 unprivileged collection at startup or at runtime, with a visible notice.
 Process data has an aggregate serialized-size budget; omitted rows are reported
 separately from unreadable processes. Oversized combined replies retain the
 Home scan and mark any omitted process or capacity rows as truncated.
 
-Repeat the helper setup after updating dwtop. A helper from an older release
-keeps working: the interface adds what it does not send (fill levels and the
-disks below dm/md devices, which need no privilege) and suggests rerunning the
-setup once. `--no-helper` bypasses an
+Repeat the helper setup after updating dwtop. `--no-helper` bypasses an
 installed helper. An administrator revokes access by removing
 `/usr/local/libexec/dwtop-collector` and its receipt
-`/usr/local/libexec/.dwtop-collector.sha256`. For an upgraded installation,
-also retire the legacy helper as described below.
+`/usr/local/libexec/.dwtop-collector.sha256`.
 
 </details>
 
@@ -183,10 +177,10 @@ to **60 seconds** (`--history`, 10–600). `-s` sorts processes by `io`, `read`,
 | <kbd>F4</kbd> / `v` | Open the view menu: Space / Home / I/O |
 | `1`, `2`, `3` / `i` | Space, Home, I/O; Esc returns from I/O to Space |
 | <kbd>F5</kbd> / `d` | Focus a device; Tab / Shift+Tab cycle the disks |
-| <kbd>F6</kbd> | I/O view: choose the process sort column; `s` cycles it |
+| <kbd>F6</kbd> / `s` | Sort the current table (Space, Home or I/O) |
 | <kbd>F9</kbd> / Space | Pause or resume the display |
 | <kbd>F12</kbd> | Save current settings |
-| Enter / → , Backspace / ← | Home view: open a directory / go up |
+| Enter / → , Backspace / ← | Space: open mount in Home; Home: open a directory / go up |
 | `r`, `a` | Home view: rescan now / allocated vs. apparent size |
 | ↑ / ↓, Page Up / Page Down, Home / End | Move through the table |
 | `q` / <kbd>F10</kbd> / Ctrl+C | Quit; `q` closes overlays, F10 returns from Setup |
@@ -194,9 +188,12 @@ to **60 seconds** (`--history`, 10–600). `-s` sorts processes by `io`, `read`,
 ### All disks at once
 
 The default **Space** view gives every whole disk its own block with used and
-free space, a fill-level meter and fill history on a 0–100% scale. Filesystems
-below the disks show capacity, used/free space and inodes. **Home** provides
-sizes and growth for directories below the configured scan root.
+free space, net capacity change (`Δ`) over visible history, a fill-level meter
+and fill history on a 0–100% scale. Filesystems below the disks show capacity,
+used/free space and inodes; pressing Enter on a filesystem row switches into
+**Home** at that mount point. **Home** provides sizes and growth for directories
+below the configured scan root, caching up to eight scanned roots across root
+switches.
 
 **F4** opens the view menu. Choose **I/O** for read/write meters, utilization
 history, IOPS, await, queue depth and the process table. All disks share one
@@ -426,29 +423,3 @@ License; see [`site/assets/fonts/`](site/assets/fonts/).
 ---
 
 [GPL-3.0-or-later](LICENSE) · Inspired by htop, nvtop and iotop.
-
-### Upgrading from spctop or disktop
-
-Run both installation scripts to install `dwtop` and `dwtop-collector`.
-Preferences are read from `dwtop/config.json`, then `spctop/config.json`, then
-`disktop/config.json` in your XDG configuration directory. Only a missing file
-allows the next path; malformed or unsafe preferences remain visible and are
-never silently bypassed. Saving writes only `dwtop/config.json` and preserves
-legacy files and unknown fields. An explicit spctop I/O preference stays I/O;
-the old disktop process-first view migrates to the Space overview.
-
-The privileged scanner checks `/etc/dwtop/scan-roots`, then
-`/etc/spctop/scan-roots`, then `/etc/disktop/scan-roots`. A present legacy file
-remains authoritative until a newer policy exists. Only when all three are
-absent does the `/home` default apply. Invalid, unsafe or oversized policies
-fail closed without falling back to a less restrictive policy.
-
-The installers leave legacy executables untouched. After validating dwtop,
-retire `~/.local/bin/spctop` and its `.spctop-install.sha256` receipt; an older
-installation may also have `disktop` and `.disktop-install.sha256` there.
-An administrator can retire `/usr/local/libexec/spctop-collector` and
-`/usr/local/libexec/.spctop-collector.sha256`, plus the corresponding disktop
-files if present. Removing only the new helper does not revoke old helpers'
-access. Verify each installation receipt before removing a legacy executable,
-and keep settings and scan policies until migration is verified.
-The website remains at https://disktop.wutz.io.

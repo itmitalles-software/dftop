@@ -153,7 +153,7 @@ pub(super) fn print_snapshot(
             )?;
         }
     }
-    if app.settings.view == View::Processes {
+    if app.settings.view == View::Io {
         match app.selected_rates() {
             Some(rates) => writeln!(
                 out,
@@ -235,7 +235,8 @@ pub(super) fn print_snapshot(
             "{:>8}  {:<12}  {:>12}  {:>12}  COMMAND",
             "PID", "USER", "READ/s", "WRITE/s"
         )?;
-        for row in app.process_rows().into_iter().take(15) {
+        let processes = app.process_rows();
+        for row in processes.iter().take(15) {
             writeln!(
                 out,
                 "{:>8}  {}  {:>12}  {:>12}  {}",
@@ -245,6 +246,9 @@ pub(super) fn print_snapshot(
                 optional_rate(row.write_rate),
                 truncate(&row.command, 60)
             )?;
+        }
+        if processes.len() > 15 {
+            writeln!(out, "(+{} more processes)", processes.len() - 15)?;
         }
     } else {
         writeln!(out, "SPACE  Used / Free / Use%")?;
@@ -328,12 +332,12 @@ pub(super) fn print_snapshot(
             if root.partial() { "  PARTIAL" } else { "" },
             tree.duration_ms as f64 / 1000.0
         )?;
-        for child in root
+        let children: Vec<_> = root
             .children
             .iter()
             .filter_map(|index| tree.node(*index))
-            .take(15)
-        {
+            .collect();
+        for child in children.iter().take(15) {
             writeln!(
                 out,
                 "{:>10}  {}{}",
@@ -341,6 +345,10 @@ pub(super) fn print_snapshot(
                 child.name,
                 if child.partial() { "  (partial)" } else { "" }
             )?;
+        }
+        let omitted = children.len().saturating_sub(15) as u64 + root.other.dirs;
+        if omitted > 0 {
+            writeln!(out, "(+{} more directories)", format_count(omitted))?;
         }
     }
     Ok(())

@@ -298,8 +298,6 @@ def main():
     assert not HELPER.exists() and not RECEIPT.exists(), 'refusing existing helper installation'
     assert not EXPORT.exists(), 'refusing existing export configuration'
     assert not Path('/etc/dwtop/scan-roots').exists(), 'requires default helper scan policy'
-    assert not Path('/etc/spctop/scan-roots').exists(), 'requires absent intermediate helper scan policy'
-    assert not Path('/etc/disktop/scan-roots').exists(), 'requires absent legacy helper scan policy'
     assert os.readlink('/proc/self/ns/mnt') != os.readlink('/proc/1/ns/mnt'), (
         'run with unshare --mount --propagation private')
     if subprocess.run(['nft', 'list', 'table', 'inet', TABLE], capture_output=True).returncode == 0:

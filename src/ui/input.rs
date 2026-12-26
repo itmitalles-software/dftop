@@ -1,6 +1,9 @@
 //! Keyboard navigation, overlays and settings edits.
 
-use super::{Action, App, CATEGORY_COUNT, HomeEntryKind, Overlay, RESCAN_STEPS, SORTS, VIEWS};
+use super::{
+    Action, App, CATEGORY_COUNT, HOME_SORTS, HomeEntryKind, Overlay, RESCAN_STEPS, SORTS,
+    SPACE_SORTS, VIEWS,
+};
 use crate::config::{Field, MAX_PROCESS_ROWS, View};
 use crate::scanner;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -74,9 +77,9 @@ impl App {
                     .position(|view| *view == self.settings.view)
                     .unwrap_or(0);
             }
-            KeyCode::Char('1') => return self.set_view(View::Filesystems),
+            KeyCode::Char('1') => return self.set_view(View::Space),
             KeyCode::Char('2') => return self.set_view(View::Home),
-            KeyCode::Char('3') | KeyCode::Char('i') => return self.set_view(View::Processes),
+            KeyCode::Char('3') | KeyCode::Char('i') => return self.set_view(View::Io),
             KeyCode::F(5) | KeyCode::Char('d') => {
                 self.overlay = Overlay::Devices;
                 let visible = self.visible_devices();
@@ -105,23 +108,38 @@ impl App {
                 self.set_device(names[next].clone());
                 return Action::DeviceChanged;
             }
-            KeyCode::F(6) if self.settings.view == View::Processes => {
+            KeyCode::F(6) => {
                 self.overlay = Overlay::Sort;
-                self.picker = SORTS
-                    .iter()
-                    .position(|sort| *sort == self.settings.sort)
-                    .unwrap_or(0);
+                self.picker = match self.settings.view {
+                    View::Io => SORTS
+                        .iter()
+                        .position(|sort| *sort == self.settings.sort)
+                        .unwrap_or(0),
+                    View::Space => SPACE_SORTS
+                        .iter()
+                        .position(|sort| *sort == self.space_sort)
+                        .unwrap_or(0),
+                    View::Home => HOME_SORTS
+                        .iter()
+                        .position(|sort| *sort == self.home_sort)
+                        .unwrap_or(0),
+                };
             }
-            KeyCode::Char('s') if self.settings.view == View::Processes => {
-                self.settings.sort = self.settings.sort.next();
+            KeyCode::Char('s') => {
+                match self.settings.view {
+                    View::Io => self.settings.sort = self.settings.sort.next(),
+                    View::Space => self.space_sort = self.space_sort.next(),
+                    View::Home => self.home_sort = self.home_sort.next(),
+                }
                 self.table.select(Some(0));
             }
             KeyCode::F(9) | KeyCode::Char(' ') => self.paused = !self.paused,
             KeyCode::Esc if home && self.filter.is_empty() && !self.home_cwd.is_empty() => {
                 self.home_up()
             }
-            KeyCode::Esc if self.filter.is_empty() => return self.set_view(View::Filesystems),
+            KeyCode::Esc if self.filter.is_empty() => return self.set_view(View::Space),
             KeyCode::Esc => self.filter.clear(),
+            KeyCode::Enter if self.settings.view == View::Space => return self.space_enter(),
             KeyCode::Enter | KeyCode::Right if home => self.home_enter(),
             KeyCode::Backspace | KeyCode::Left if home => self.home_up(),
             KeyCode::Char('r') if home => {
@@ -153,6 +171,32 @@ impl App {
             return Action::HomeChanged;
         }
         Action::None
+    }
+
+    pub(super) fn space_enter(&mut self) -> Action {
+        let rows = self.filesystem_rows();
+        let Some(row) = self.table.selected().and_then(|index| rows.get(index)) else {
+            return Action::None;
+        };
+        let mount = row.mount_point.clone();
+        if let Err(error) = scanner::validate_root(&mount) {
+            let message = self.lang().root_error(error);
+            self.show_error(message);
+            return Action::None;
+        }
+        let changed = self.settings.home_path != mount;
+        if changed {
+            self.settings.home_path = mount;
+            self.home_tree = None;
+            self.home_cwd.clear();
+        }
+        let action = self.set_view(View::Home);
+        if changed {
+            self.home_active = true;
+            Action::HomeChanged
+        } else {
+            action
+        }
     }
 
     pub(super) fn home_enter(&mut self) {
@@ -212,10 +256,17 @@ impl App {
             return Action::None;
         }
         let device_count = self.visible_devices().len();
+        let sort_len = match self.settings.view {
+            View::Io => SORTS.len(),
+            View::Space => SPACE_SORTS.len(),
+            View::Home => HOME_SORTS.len(),
+        };
         match key.code {
-            KeyCode::Esc | KeyCode::Char('q') | KeyCode::F(1) | KeyCode::Char('?') => {
-                self.overlay = Overlay::None
-            }
+            KeyCode::Esc
+            | KeyCode::Char('q')
+            | KeyCode::F(1)
+            | KeyCode::F(6)
+            | KeyCode::Char('?') => self.overlay = Overlay::None,
             KeyCode::Up | KeyCode::Char('k') if self.overlay == Overlay::Help => {
                 self.help_scroll = self.help_scroll.saturating_sub(1)
             }
@@ -250,10 +301,18 @@ impl App {
                 self.picker = self.picker.saturating_sub(1);
             }
             KeyCode::Down | KeyCode::Char('j') if self.overlay == Overlay::Sort => {
-                self.picker = (self.picker + 1).min(SORTS.len() - 1);
+                self.picker = (self.picker + 1).min(sort_len - 1);
             }
             KeyCode::Enter if self.overlay == Overlay::Sort => {
-                self.settings.sort = SORTS[self.picker.min(SORTS.len() - 1)];
+                match self.settings.view {
+                    View::Io => self.settings.sort = SORTS[self.picker.min(SORTS.len() - 1)],
+                    View::Space => {
+                        self.space_sort = SPACE_SORTS[self.picker.min(SPACE_SORTS.len() - 1)]
+                    }
+                    View::Home => {
+                        self.home_sort = HOME_SORTS[self.picker.min(HOME_SORTS.len() - 1)]
+                    }
+                }
                 self.table.select(Some(0));
                 self.overlay = Overlay::None;
             }
@@ -482,8 +541,8 @@ impl App {
 
     pub(super) fn row_count(&self) -> usize {
         match self.settings.view {
-            View::Processes => self.process_rows().len(),
-            View::Filesystems => self.filesystem_rows().len(),
+            View::Io => self.process_rows().len(),
+            View::Space => self.filesystem_rows().len(),
             View::Home => self.home_entries().len(),
         }
     }

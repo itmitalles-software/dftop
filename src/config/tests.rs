@@ -41,129 +41,37 @@ impl Drop for TestDirectory {
 }
 
 #[test]
-fn rename_chain_preserves_spctop_io_and_prefers_current_settings() {
+fn view_aliases_and_dangling_parent_symlinks_are_handled() {
     let directory = TestDirectory::new();
-    let previous = ConfigFile::at(directory.0.join("spctop/config.json"));
-    let legacy = ConfigFile::at(directory.0.join("disktop/config.json"));
-    previous
-        .save(&Settings {
-            view: View::Processes,
-            ..Settings::default()
-        })
-        .unwrap();
-    legacy
-        .save(&Settings {
-            view: View::Home,
-            ..Settings::default()
-        })
-        .unwrap();
-    let original = br#"{"view":"io","home_path":"/srv","future_option":true}"#;
-    fs::write(previous.path(), original).unwrap();
-    let config = ConfigFile {
-        path: directory.config().path,
-        previous_path: Some(previous.path.clone()),
-        legacy_path: Some(legacy.path.clone()),
-    };
-    let loaded = config.load_with_unknown_keys().unwrap();
-    assert_eq!(loaded.settings.view, View::Processes);
-    assert_eq!(loaded.settings.home_path, "/srv");
-    assert_eq!(loaded.unknown_keys, ["future_option"]);
-    assert!(!config.path().exists());
-    config.save(&loaded.settings).unwrap();
-    assert_eq!(fs::read(previous.path()).unwrap(), original);
-    assert_eq!(legacy.load().unwrap().view, View::Home);
-    fs::write(previous.path(), "invalid").unwrap();
-    assert_eq!(config.load_with_unknown_keys().unwrap(), loaded);
-    config.save(&loaded.settings).unwrap();
-}
-
-#[test]
-fn invalid_higher_priority_settings_never_fall_back() {
-    let directory = TestDirectory::new();
-    let previous = ConfigFile::at(directory.0.join("spctop/config.json"));
-    let legacy = ConfigFile::at(directory.0.join("disktop/config.json"));
-    previous.save(&Settings::default()).unwrap();
-    legacy.save(&Settings::default()).unwrap();
-    let config = ConfigFile {
-        path: directory.config().path,
-        previous_path: Some(previous.path.clone()),
-        legacy_path: Some(legacy.path.clone()),
-    };
-    fs::write(previous.path(), "invalid").unwrap();
+    let config = directory.config();
+    symlink(directory.0.join("missing"), config.path().parent().unwrap()).unwrap();
     assert!(config.load().is_err());
     assert!(config.save(&Settings::default()).is_err());
-    assert!(!config.path().exists());
-    fs::remove_file(previous.path()).unwrap();
-    fs::remove_dir(previous.path().parent().unwrap()).unwrap();
-    symlink(
-        directory.0.join("missing"),
-        previous.path().parent().unwrap(),
-    )
-    .unwrap();
-    assert!(config.load().is_err());
-    assert!(config.save(&Settings::default()).is_err());
-    fs::remove_file(previous.path().parent().unwrap()).unwrap();
+    fs::remove_file(config.path().parent().unwrap()).unwrap();
     assert_eq!(config.load().unwrap(), Settings::default());
-    directory.config().save(&Settings::default()).unwrap();
-    fs::write(config.path(), "invalid").unwrap();
-    assert!(config.load().is_err());
-    assert!(config.save(&Settings::default()).is_err());
-}
 
-#[test]
-fn legacy_preferences_migrate_read_only_and_preserve_unknown_keys() {
-    let directory = TestDirectory::new();
-    let legacy = ConfigFile::at(directory.0.join("disktop/config.json"));
-    legacy.save(&Settings::default()).unwrap();
-    let original = br#"{"view":"processes","future_option":{"keep":true}}"#;
-    fs::write(legacy.path(), original).unwrap();
-    let config = ConfigFile {
-        path: directory.config().path,
-        previous_path: None,
-        legacy_path: Some(legacy.path.clone()),
-    };
-    let loaded = config.load_with_unknown_keys().unwrap();
-    assert_eq!(loaded.settings.view, View::Filesystems);
-    assert_eq!(loaded.unknown_keys, ["future_option"]);
-    assert!(!config.path().exists());
-    config.save(&loaded.settings).unwrap();
-    assert_eq!(fs::read(legacy.path()).unwrap(), original);
-    assert_eq!(config.load_with_unknown_keys().unwrap(), loaded);
-    let mut chosen = loaded.settings;
-    chosen.view = View::Processes;
-    config.save(&chosen).unwrap();
-    fs::write(legacy.path(), "invalid").unwrap();
-    assert_eq!(config.load().unwrap().view, View::Processes);
+    config.save(&Settings::default()).unwrap();
+    for (raw, expected) in [
+        (r#"{"view":"io"}"#, View::Io),
+        (r#"{"view":"processes"}"#, View::Io),
+        (r#"{"view":"filesystems"}"#, View::Space),
+        (r#"{"view":"space"}"#, View::Space),
+        (r#"{"view":"home"}"#, View::Home),
+    ] {
+        fs::write(config.path(), raw).unwrap();
+        assert_eq!(config.load().unwrap().view, expected);
+    }
+    config
+        .save(&Settings {
+            view: View::Io,
+            ..Settings::default()
+        })
+        .unwrap();
     let value: Value = serde_json::from_slice(&fs::read(config.path()).unwrap()).unwrap();
     assert_eq!(value["view"], "io");
-    assert_eq!(value["future_option"]["keep"], true);
-}
-
-#[test]
-fn invalid_primary_or_legacy_preferences_cannot_be_overwritten_by_migration() {
-    let directory = TestDirectory::new();
-    let legacy = ConfigFile::at(directory.0.join("disktop/config.json"));
-    legacy.save(&Settings::default()).unwrap();
-    let config = ConfigFile {
-        path: directory.config().path,
-        previous_path: None,
-        legacy_path: Some(legacy.path.clone()),
-    };
-    fs::write(legacy.path(), "invalid").unwrap();
-    assert!(config.load().is_err());
-    assert!(config.save(&Settings::default()).is_err());
-    assert!(!config.path().exists());
-    fs::remove_file(legacy.path()).unwrap();
-    symlink(directory.0.join("missing"), legacy.path()).unwrap();
-    assert!(config.load().is_err());
-    assert!(config.save(&Settings::default()).is_err());
-    fs::remove_file(legacy.path()).unwrap();
-    legacy.save(&Settings::default()).unwrap();
-    directory.config().save(&Settings::default()).unwrap();
-    fs::write(config.path(), "invalid").unwrap();
-    assert!(config.load().is_err());
-    assert!(config.save(&Settings::default()).is_err());
-    assert_eq!(fs::read_to_string(config.path()).unwrap(), "invalid");
+    config.save(&Settings::default()).unwrap();
+    let value: Value = serde_json::from_slice(&fs::read(config.path()).unwrap()).unwrap();
+    assert_eq!(value["view"], "filesystems");
 }
 
 #[test]
@@ -400,6 +308,6 @@ fn setting_choices_cycle_in_both_directions() {
     assert_eq!(GraphStyle::Steps.next(-1), GraphStyle::Braille);
     assert_eq!(GraphStyle::Braille.next(1), GraphStyle::Steps);
     assert_eq!(PlotColor::Green.next(0), PlotColor::Green);
-    assert_eq!(View::Processes.next(-1), View::Home);
-    assert_eq!(View::Home.next(1), View::Processes);
+    assert_eq!(View::Io.next(-1), View::Home);
+    assert_eq!(View::Home.next(1), View::Io);
 }

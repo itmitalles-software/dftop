@@ -31,7 +31,7 @@ fn app() -> App {
     let mut app = App::new(
         Some("nvme0n1".into()),
         Settings {
-            view: View::Processes,
+            view: View::Io,
             ..Settings::default()
         },
         true,
@@ -119,6 +119,7 @@ fn missing_measurements_leave_visible_gaps_in_both_graph_styles() {
                     9 => Some(10.0),
                     _ => None,
                 },
+                used_bytes: None,
             })
             .collect();
         app.history.insert("disk".into(), history);
@@ -141,7 +142,7 @@ fn missing_measurements_leave_visible_gaps_in_both_graph_styles() {
             "{style:?}: interpolated missing fill level"
         );
         // A gap in fill level must not break independently measured I/O.
-        app.settings.view = View::Processes;
+        app.settings.view = View::Io;
         terminal
             .draw(|frame| draw_disk_graph(frame, &app, "disk", Rect::new(0, 0, 80, 12)))
             .unwrap();
@@ -202,7 +203,7 @@ fn space_is_default_and_io_is_an_explicit_reversible_view() {
                 true,
             );
             app.update(demo::snapshot(1, 1.0, "/home", 0));
-            assert_eq!(app.settings.view, View::Filesystems);
+            assert_eq!(app.settings.view, View::Space);
             let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
             terminal.draw(|frame| draw(frame, &mut app)).unwrap();
             let text = screen(&terminal);
@@ -224,15 +225,15 @@ fn space_is_default_and_io_is_an_explicit_reversible_view() {
             app.handle_key(KeyCode::Down.into());
             app.handle_key(KeyCode::Down.into());
             app.handle_key(KeyCode::Enter.into());
-            assert_eq!(app.settings.view, View::Processes);
+            assert_eq!(app.settings.view, View::Io);
             terminal.draw(|frame| draw(frame, &mut app)).unwrap();
             assert!(screen(&terminal).contains(app.lang().pick("READ/s", "LESEN/s")));
             app.handle_key(KeyCode::Esc.into());
-            assert_eq!(app.settings.view, View::Filesystems);
+            assert_eq!(app.settings.view, View::Space);
             app.handle_key(KeyCode::Char('i').into());
-            assert_eq!(app.settings.view, View::Processes);
+            assert_eq!(app.settings.view, View::Io);
             app.handle_key(KeyCode::Char('1').into());
-            assert_eq!(app.settings.view, View::Filesystems);
+            assert_eq!(app.settings.view, View::Space);
         }
     }
 }
@@ -240,7 +241,7 @@ fn space_is_default_and_io_is_an_explicit_reversible_view() {
 #[test]
 fn space_capacity_never_substitutes_all_for_an_unavailable_focused_disk() {
     let mut app = app();
-    app.settings.view = View::Filesystems;
+    app.settings.view = View::Space;
     app.snapshot
         .devices
         .iter_mut()
@@ -324,7 +325,7 @@ fn shown_disks(text: &str, names: &[String]) -> usize {
 fn short_space_table_leaves_room_for_both_disk_histories() {
     for language in [Language::En, Language::De] {
         let mut app = app_with_disks(2);
-        app.settings.view = View::Filesystems;
+        app.settings.view = View::Space;
         app.settings.language = language;
         app.snapshot.filesystems.truncate(4);
         assert_eq!(app.filesystem_rows().len(), 4);
@@ -366,7 +367,7 @@ fn short_space_table_leaves_room_for_both_disk_histories() {
 #[test]
 fn space_table_keeps_scroll_room_and_empty_filter_message() {
     let mut app = app_with_disks(2);
-    app.settings.view = View::Filesystems;
+    app.settings.view = View::Space;
     let template = app.snapshot.filesystems[0].clone();
     app.snapshot.filesystems = (0..30)
         .map(|index| crate::model::Filesystem {
@@ -418,8 +419,8 @@ fn layouts_fit_narrow_and_wide_terminals_in_both_languages_and_views() {
             let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
             let at = format!("{language:?} at {width}x{height}");
             for (view, marker) in [
-                (View::Processes, read),
-                (View::Filesystems, "/home"),
+                (View::Io, read),
+                (View::Space, "/home"),
                 (View::Home, "tim/"),
             ] {
                 app.settings.view = view;
@@ -471,7 +472,7 @@ fn layouts_fit_narrow_and_wide_terminals_in_both_languages_and_views() {
                     .map(|device| device.name.clone())
                     .collect();
                 assert_eq!(names.len(), count);
-                for view in [View::Processes, View::Filesystems, View::Home] {
+                for view in [View::Io, View::Space, View::Home] {
                     app.settings.view = view;
                     terminal.draw(|frame| draw(frame, &mut app)).unwrap();
                     let text = screen(&terminal);
@@ -491,7 +492,7 @@ fn layouts_fit_narrow_and_wide_terminals_in_both_languages_and_views() {
                         assert_eq!(shown, count, "disk missing {at}\n{text}");
                     }
                     // I/O meters belong only to the dedicated I/O view.
-                    if view == View::Processes {
+                    if view == View::Io {
                         for label in [rd_label(app.lang()), wr_label(app.lang()), "IO"] {
                             let short = &label[..1];
                             let meters = text.matches(&format!("{label}[")).count()
@@ -504,7 +505,7 @@ fn layouts_fit_narrow_and_wide_terminals_in_both_languages_and_views() {
                             "{text}"
                         );
                     }
-                    if view == View::Processes {
+                    if view == View::Io {
                         assert!(text.contains(read), "process strip {at}\n{text}");
                     }
                     let footer = text.lines().last().unwrap();
@@ -583,7 +584,7 @@ fn hidepid_warning_does_not_require_a_hidden_process_count() {
     let mut app = App::new(
         None,
         Settings {
-            view: View::Processes,
+            view: View::Io,
             ..Settings::default()
         },
         false,
@@ -684,7 +685,7 @@ fn read_and_write_meters_share_one_scale_across_disks() {
     let mut app = App::new(
         None,
         Settings {
-            view: View::Processes,
+            view: View::Io,
             ..Settings::default()
         },
         true,
@@ -1289,7 +1290,7 @@ fn unavailable_rates_and_hidden_processes_are_visible() {
 fn plain_text_uses_the_terminal_default_foreground() {
     let mut app = app();
     let mut terminal = Terminal::new(TestBackend::new(120, 36)).unwrap();
-    for view in [View::Processes, View::Filesystems, View::Home] {
+    for view in [View::Io, View::Space, View::Home] {
         app.settings.view = view;
         for overlay in [
             Overlay::None,
@@ -1343,7 +1344,7 @@ fn setup_changes_apply_without_quitting_or_implicitly_saving() {
     assert_eq!(app.overlay, Overlay::None);
     // Views are saved preferences, too.
     app.handle_key(KeyCode::Char('1').into());
-    assert_eq!(app.settings_to_save().view, View::Filesystems);
+    assert_eq!(app.settings_to_save().view, View::Space);
     assert_eq!(app.handle_key(KeyCode::F(10).into()), Action::Quit);
 }
 
@@ -1353,7 +1354,7 @@ fn monochrome_covers_small_windows_all_views_and_overlays() {
     app.settings.color = false;
     for (width, height) in [(20, 10), (36, 16), (52, 18), (120, 36)] {
         let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
-        for view in [View::Processes, View::Filesystems, View::Home] {
+        for view in [View::Io, View::Space, View::Home] {
             app.settings.view = view;
             for overlay in [
                 Overlay::None,
@@ -1411,4 +1412,69 @@ fn graph_scale_is_labeled_and_hiding_graphs_frees_rows() {
     app.settings.show_graph = false;
     terminal.draw(|frame| draw(frame, &mut app)).unwrap();
     assert!(app.visible_rows > with_graph);
+}
+
+#[test]
+fn space_and_home_tables_sort_and_space_enter_opens_home_root() {
+    let mut app = app();
+    app.settings.view = View::Space;
+    assert_eq!(app.space_sort, SpaceSort::Mount);
+    assert_eq!(app.filesystem_rows()[0].mount_point, "/");
+    app.handle_key(KeyCode::Char('s').into());
+    assert_eq!(app.space_sort, SpaceSort::UsePercent);
+    assert_eq!(app.filesystem_rows()[0].mount_point, "/home");
+    app.handle_key(KeyCode::F(6).into());
+    assert_eq!(app.overlay, Overlay::Sort);
+    let mut terminal = Terminal::new(TestBackend::new(120, 36)).unwrap();
+    terminal.draw(|frame| draw(frame, &mut app)).unwrap();
+    assert!(screen(&terminal).contains("Sort filesystems by"));
+    // Select Free sort in overlay.
+    app.handle_key(KeyCode::Down.into());
+    app.handle_key(KeyCode::Down.into());
+    app.handle_key(KeyCode::Enter.into());
+    assert_eq!(app.space_sort, SpaceSort::Free);
+    assert_eq!(app.filesystem_rows()[0].mount_point, "/srv/backup");
+
+    // Pressing Enter on a Space row switches into Home at that mount point.
+    app.table.select(Some(0));
+    assert_eq!(app.handle_key(KeyCode::Enter.into()), Action::HomeChanged);
+    assert_eq!(app.settings.view, View::Home);
+    assert_eq!(app.settings.home_path, "/srv/backup");
+
+    // Home view sorting cycles through Size, GrowthPrev, GrowthStart, Files, Name.
+    let mut home = super::tests::app();
+    home.settings.view = View::Home;
+    home.home_cwd = vec!["tim".into()];
+    assert_eq!(home.home_sort, HomeSort::Size);
+    assert_eq!(home.home_entries()[0].name, "Videos");
+    home.handle_key(KeyCode::Char('s').into());
+    assert_eq!(home.home_sort, HomeSort::GrowthPrev);
+    assert_eq!(home.home_entries()[0].name, ".cache");
+    home.handle_key(KeyCode::Char('s').into());
+    assert_eq!(home.home_sort, HomeSort::GrowthStart);
+    home.handle_key(KeyCode::Char('s').into());
+    assert_eq!(home.home_sort, HomeSort::Files);
+    assert_eq!(home.home_entries()[0].name, ".cache");
+    assert_eq!(home.home_entries()[1].name, "github");
+    assert_eq!(home.home_entries()[5].name, "Videos");
+    home.handle_key(KeyCode::F(6).into());
+    assert_eq!(home.overlay, Overlay::Sort);
+    terminal.draw(|frame| draw(frame, &mut home)).unwrap();
+    assert!(screen(&terminal).contains("Sort directories by"));
+    home.handle_key(KeyCode::Down.into());
+    home.handle_key(KeyCode::Enter.into());
+    assert_eq!(home.home_sort, HomeSort::Name);
+    assert_eq!(home.home_entries()[0].name, ".cache");
+    assert_eq!(home.home_entries()[2].name, "Downloads");
+}
+
+#[test]
+fn space_disk_blocks_show_net_capacity_delta_over_visible_history() {
+    let mut app = app();
+    app.settings.view = View::Space;
+    let mut terminal = Terminal::new(TestBackend::new(120, 36)).unwrap();
+    terminal.draw(|frame| draw(frame, &mut app)).unwrap();
+    let text = screen(&terminal);
+    // nvme1n1 fills up across the demo history window, so its Space block shows Δ +.
+    assert!(text.contains("Δ +"), "{text}");
 }

@@ -103,7 +103,7 @@ fn command_line_overrides_and_no_color_are_runtime_only() {
     app.handle_key(KeyCode::Char('i').into());
     app.handle_key(KeyCode::Char('s').into());
     let expected = Settings {
-        view: View::Processes,
+        view: View::Io,
         sort: SortKey::Total,
         ..saved.clone()
     };
@@ -148,6 +148,22 @@ fn closed_output_pipes_are_a_clean_exit_and_once_output_is_labeled() {
         "hidden devices stay hidden: {text}"
     );
     assert!(text.contains("HOME /home"), "{text}");
+
+    // When process rows or home directories exceed 15, print_snapshot notes the omitted count.
+    let mut many = snapshot;
+    while many.processes.len() < 18 {
+        let mut row = many.processes[0].clone();
+        row.pid += many.processes.len() as u32;
+        many.processes.push(row);
+    }
+    many.home_tree.as_mut().unwrap().nodes[0].other.dirs = 4;
+    app.settings.view = View::Io;
+    app.update(many.clone());
+    let mut output = Vec::new();
+    print_snapshot(&mut output, &app, &many).unwrap();
+    let text = String::from_utf8(output).unwrap();
+    assert!(text.contains("(+2 more processes)"), "{text}");
+    assert!(text.contains("(+4 more directories)"), "{text}");
 }
 
 #[test]

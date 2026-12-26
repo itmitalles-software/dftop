@@ -31,7 +31,7 @@ pub(super) fn draw_disk_graph(frame: &mut Frame<'_>, app: &App, name: &str, area
     let mut legend_row = 1;
     for (enabled, label, color) in [
         (
-            app.settings.view == View::Processes && app.settings.show_io_series,
+            app.settings.view == View::Io && app.settings.show_io_series,
             "IO",
             UTIL,
         ),
@@ -72,7 +72,7 @@ pub(super) fn draw_disk_graph(frame: &mut Frame<'_>, app: &App, name: &str, area
             (|sample: &Sample| sample.used) as SampleValue,
         ),
         (
-            app.settings.view == View::Processes && app.settings.show_io_series,
+            app.settings.view == View::Io && app.settings.show_io_series,
             UTIL,
             |sample: &Sample| sample.util,
         ),

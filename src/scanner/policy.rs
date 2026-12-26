@@ -324,22 +324,6 @@ fn trusted_policy_exists(path: &Path) -> std::result::Result<bool, String> {
     Ok(true)
 }
 
-/// Prefer the current policy; only a safely absent path permits legacy fallback.
-pub fn load_scan_roots_with_legacy(
-    path: &Path,
-    previous: &Path,
-    legacy: &Path,
-) -> (RootPolicy, Option<String>) {
-    for candidate in [path, previous, legacy] {
-        match trusted_policy_exists(candidate) {
-            Ok(false) => continue,
-            Ok(true) => return load_scan_roots_inner(candidate, false),
-            Err(problem) => return (RootPolicy::Allowed(Vec::new()), Some(problem)),
-        }
-    }
-    load_scan_roots(legacy)
-}
-
 /// The helper's scan roots from `path`. The file and every directory above it
 /// must be root-owned regular files/directories that others cannot write;
 /// otherwise nothing may be scanned with privileges. Safely missing file: /home.

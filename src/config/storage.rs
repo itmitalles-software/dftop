@@ -20,9 +20,7 @@ use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::{
-    ConfigFile, Loaded, MAX_BYTES, RootWithForeignSettings, Settings, TEMP_SEQUENCE, View,
-};
+use super::{ConfigFile, Loaded, MAX_BYTES, RootWithForeignSettings, Settings, TEMP_SEQUENCE};
 
 struct Stored {
     settings: Settings,
@@ -53,17 +51,11 @@ impl ConfigFile {
         };
         Ok(Self {
             path: base.join("dwtop/config.json"),
-            previous_path: Some(base.join("spctop/config.json")),
-            legacy_path: Some(base.join("disktop/config.json")),
         })
     }
 
     pub fn at(path: PathBuf) -> Self {
-        Self {
-            path,
-            previous_path: None,
-            legacy_path: None,
-        }
+        Self { path }
     }
 
     pub fn path(&self) -> &Path {
@@ -86,11 +78,8 @@ impl ConfigFile {
     }
 
     fn load_inner(&self) -> Result<Loaded> {
-        let stored = match self.read_stored()? {
-            Some(stored) => Some(stored),
-            None => self.read_legacy()?,
-        };
-        Ok(stored
+        Ok(self
+            .read_stored()?
             .map(|stored| Loaded {
                 unknown_keys: stored.extra.keys().cloned().collect(),
                 settings: stored.settings,
@@ -98,37 +87,12 @@ impl ConfigFile {
             .unwrap_or_default())
     }
 
-    fn read_legacy(&self) -> Result<Option<Stored>> {
-        for (path, migrate_process_default) in
-            [(&self.previous_path, false), (&self.legacy_path, true)]
-        {
-            let Some(path) = path else {
-                continue;
-            };
-            let Some(mut stored) = Self::at(path.clone())
-                .read_stored()
-                .with_context(|| format!("cannot read legacy settings {}", path.display()))?
-            else {
-                continue;
-            };
-            // Only disktop was process-first. Preserve an explicit spctop I/O choice.
-            if migrate_process_default && stored.settings.view == View::Processes {
-                stored.settings.view = View::Filesystems;
-            }
-            return Ok(Some(stored));
-        }
-        Ok(None)
-    }
-
     fn read_stored(&self) -> Result<Option<Stored>> {
         let (parent, name) = self.location()?;
         let directory = match open_directory(parent) {
             Ok(directory) => directory,
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                // A dangling directory symlink is not an absent configuration
-                // eligible for legacy fallback. Existing settings directories
-                // are validated below; an absent one need not make its shared
-                // XDG base private before older private settings can be read.
+                // A dangling directory symlink is not an absent configuration.
                 for ancestor in parent.ancestors() {
                     match fs::symlink_metadata(ancestor) {
                         Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
@@ -169,10 +133,7 @@ impl ConfigFile {
         let directory = open_directory(parent)?;
         validate_directory(&directory)?;
         // Never replace an unreadable, malformed, unsupported, or unsafe file.
-        let stored = match read_settings(&directory, &name)? {
-            Some(stored) => Some(stored),
-            None => self.read_legacy()?,
-        };
+        let stored = read_settings(&directory, &name)?;
         let extra = stored.map(|stored| stored.extra).unwrap_or_default();
         let mut bytes = serde_json::to_vec_pretty(&StoredRef {
             settings,

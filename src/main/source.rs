@@ -3,24 +3,21 @@
 #[cfg(test)]
 use anyhow::bail;
 use anyhow::{Context, Result};
-use dwtop::collector::{Collector, HomeScan, complete_storage};
+use dwtop::collector::{Collector, HomeScan};
+use dwtop::demo;
 use dwtop::helper::Client;
 use dwtop::i18n::Lang;
 use dwtop::model::{HomeErrorKind, HomeRequest, Snapshot};
 use dwtop::shutdown::SignalGuard;
-use dwtop::{demo, diskstats};
 use std::time::Instant;
 
 pub(super) enum Source {
     Live(Box<Collector>),
-    /// `outdated` is set once a reply lacked fields that newer helpers send.
     /// Home roots the helper may not scan are scanned by `local_home`
     /// without privileges, as without the helper; `local` is true while it
     /// does.
     Helper {
         client: Client,
-        sysfs: diskstats::Sysfs,
-        outdated: bool,
         local_home: Box<HomeScan>,
         local: bool,
         generations: HomeGenerations,
@@ -72,8 +69,6 @@ impl Source {
             Self::Live(collector) => collector.sample(request),
             Self::Helper {
                 client,
-                sysfs,
-                outdated,
                 local_home,
                 local,
                 generations,
@@ -87,8 +82,6 @@ impl Source {
                     generations.native(request.known_generation)
                 };
                 let mut snapshot = client.sample(&helper_request, || shutdown.requested())?;
-                // An older helper sends no fill levels; they need no privilege.
-                *outdated |= complete_storage(sysfs, &mut snapshot);
                 let refused = snapshot
                     .home
                     .as_ref()
@@ -129,8 +122,8 @@ impl Source {
         }
     }
 
-    /// A revoked, outdated, stalled or crashed helper must not stop the
-    /// monitor; direct, unprivileged collection replaces it.
+    /// A revoked, stalled or crashed helper must not stop the monitor;
+    /// direct, unprivileged collection replaces it.
     pub(super) fn is_helper(&self) -> bool {
         match self {
             Self::Helper { .. } => true,
@@ -146,7 +139,6 @@ pub(super) enum Notice {
     Settings(String),
     UnknownKeys(Vec<String>),
     DeviceUnavailable(String),
-    HelperOutdated,
 }
 
 impl Notice {
@@ -155,7 +147,6 @@ impl Notice {
             Self::Settings(error) => lang.settings_problem(error),
             Self::UnknownKeys(keys) => lang.unknown_keys(keys),
             Self::DeviceUnavailable(name) => lang.device_unavailable(name),
-            Self::HelperOutdated => lang.helper_outdated(),
         }
     }
 }

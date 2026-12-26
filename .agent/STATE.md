@@ -1,5 +1,28 @@
 # Verified state
 
+## Post-refactoring quality, usability & simplification pass (2026-10-17)
+
+- Added table sorting (`F6` / `s`) to `Space` (`Mount`, `UsePercent`, `Used`,
+  `Free`, `Inodes`) and `Home` (`Size`, `GrowthPrev`, `GrowthStart`, `Files`,
+  `Name`), plus `Enter` on `Space` filesystem rows to switch directly into
+  `Home` at that mount point.
+- Replaced per-sample OS thread spawning in `MountProber` and `Resolver` with
+  bounded persistent worker pools (`WorkerPool<R>`, keeping up to four warm
+  idle threads and at most 64 workers overall), and replaced per-process
+  `serde_json::to_vec(&row)` heap allocations in `procio.rs` with zero-allocation
+  `ByteCounter` accounting.
+- Added bounded multi-root caching (`MAX_CACHED_ROOTS = 8`) in `HomeService` so
+  switching between roots in `Home` retains previously scanned trees and their
+  `+PREV`/`+START` growth baselines.
+- Renamed internal `View::Filesystems` -> `View::Space` and `View::Processes` ->
+  `View::Io` (preserving serde/CLI compatibility), removed legacy `spctop` and
+  `disktop` config/policy fallback chains and pre-v0.1.0 helper shims, renamed
+  `site/assets/disktop-*` -> `site/assets/dwtop-*`, updated repository URLs to
+  `itmitalles-software/dwtop`, added net capacity delta (`Δ`) to `Space` disk
+  blocks, added explicit `(+N more processes)` / `(+N more directories)` markers
+  in `--once`, and extracted `probe`, `procio` and `diskstats` unit tests into
+  dedicated `tests.rs` submodules.
+
 ## Refactoring #36 (local, 2026-10-15)
 
 - Worktree `../dwtop-refactor-20261015`, branch `refactor/full-pass-20261015`,

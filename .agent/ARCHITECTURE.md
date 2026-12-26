@@ -34,16 +34,17 @@ suite remains together in `scanner/tests.rs`, including tree-retention and
 permission edge cases.
 
 Configuration schema, validation and the public `ConfigFile` handle stay in
-`config.rs`. `config/storage.rs` owns file migration, ownership checks and
-atomic writes; `config/tests.rs` preserves the existing file-safety regressions.
+`config.rs`. `config/storage.rs` owns ownership checks and atomic writes;
+`config/tests.rs` preserves the file-safety regressions.
 Field comparison/copy matches remain explicit so new settings require an
 exhaustive compiler-checked choice rather than an untyped property table.
 
 Collection orchestration and caches remain in `collector.rs`; `collector/home`
 owns request-driven scan scheduling, `collector/storage` maps capacity and
-backing devices and fills older helper replies, and `collector/pseudo` bounds
-kernel pseudo-file reads. The existing public collector exports are re-exported
-unchanged. Its tests retain real sampling, mount probing and compatibility cases.
+backing devices, and `collector/pseudo` bounds kernel pseudo-file reads. The
+existing public collector exports are re-exported unchanged. Inline test modules
+in `probe.rs`, `procio.rs` and `diskstats.rs` live in `probe/tests.rs`,
+`procio/tests.rs` and `diskstats/tests.rs`.
 
 ## Runtime and data flow
 
@@ -72,11 +73,8 @@ contains the only synthetic data, used by explicit `--demo` and tests.
 `config.rs` owns versioned preferences, XDG paths and atomic private writes;
 CLI options, `NO_COLOR` and the unavailable-device fallback change only a
 runtime copy, and F12 saves the file values plus fields the user touched.
-Configuration precedence is dwtop, spctop, then disktop. Only an absent file
-permits fallback; malformed or unsafe higher-priority files are preserved and
-reported. Legacy files are read without modification. Explicit spctop I/O
-preferences survive; only the old disktop process-first view migrates to Space.
-Saving targets dwtop and preserves unknown fields.
+Configuration is stored in `dwtop/config.json`; malformed or unsafe files are
+preserved and reported, and saving preserves unknown fields.
 `i18n.rs` provides English/German UI text; CLI, stderr and JSON stay English.
 `shutdown.rs` turns SIGINT/SIGTERM/SIGHUP into cooperative exits so the
 terminal is always restored. A hung-up terminal (POLLHUP/POLLERR on stdin)
@@ -109,28 +107,26 @@ Capacity deduplication prefers a complete measured representative over
 unavailable mounts of the same accounting key. `DeviceUsage.accounting_keys`
 deduplicates block-backed filesystems and
 `zfs:<pool>` allocations across disks/datasets. `block_devices` retains real
-device names for compatibility; the UI falls back to it for older helpers.
+device names.
 Pseudo-files are read up to 16 MiB, cut at
 the last complete line and listed in `Snapshot.truncated`. `probe.rs` keeps
-blocking calls off the sampling thread: lstat/statvfs of storage mounts run in a
-worker with a shared 0.5 s budget per sample. Each path has at most one
+blocking calls off the sampling thread via bounded persistent worker pools
+(`WorkerPool<R>`, keeping up to four warm idle threads and at most 64
+workers overall): lstat/statvfs of storage mounts share a 0.5 s budget per
+sample. Each path has at most one
 outstanding call; late results survive to the next sample. Launches rotate,
 with eight calls within their deadline and 64 outstanding overall. Hung or
 not-yet-probed mounts become `not_responding`. The home
-path is canonicalized off-thread: at most eight outstanding resolutions
-survive path changes, at most 64 completed paths are cached, and a two-second
-refresh follows symlink/availability changes. A blocked refresh retains a known
-result. Mount metadata failure remains unknown, never a confirmed file bind.
+path is canonicalized off-thread in its own persistent worker pool: at most
+eight outstanding resolutions survive path changes, at most 64 completed paths
+are cached, and a two-second refresh follows symlink/availability changes. A
+blocked refresh retains a known result. Mount metadata failure remains unknown,
+never a confirmed file bind.
 Mount matching is lexical.
 "All" aggregates non-virtual whole disks only. Each device's `usage`
 (`model::DeviceUsage::from_filesystems`) sums the statvfs values of the
 filesystems whose block device is the device, a partition or a holder, each
-block device once; swap partitions come from /proc/swaps. `usage: None` means
-not measured (older helper replies deserialize this way), so the helper
-protocol and JSON stay at version 1. `collector::complete_storage` fills
-missing `usage`/`backing_disks` in a helper reply without privileges (the
-reply's own statvfs values, sysfs, /proc/swaps); `main.rs` then shows a
-one-time "helper is older" notice. `mounts.rs` parses mountinfo
+block device once; swap partitions come from /proc/swaps. `mounts.rs` parses mountinfo
 (octal escapes decoded, IDs and superblock options kept), drops over-mounted
 mounts (`visible`), filters to storage filesystems (no pseudo, network or
 generic FUSE mounts (fuseblk is eligible), no file bind mounts), dedupes bind mounts by (dev, root) and calls
@@ -142,7 +138,8 @@ when the process total changed; >10,000 threads fall back to the total), counts
 EACCES as hidden, resolves user names only outside the helper, and in the
 helper applies /proc's hidepid to other users (1: comm only, 2: omitted).
 Policy is reread per sample; changes clear command caches and unreadable policy
-fails closed. Process rows and cached commands share a 16 MiB serialized budget.
+fails closed. Process rows and cached commands share a 16 MiB serialized budget
+measured with zero-allocation byte counting.
 Additive protocol-v1 `ProcessAccess.omitted` defaults to zero for old replies;
 readable counts include sampled rows omitted solely for size, independently of
 permission restrictions.
@@ -164,20 +161,19 @@ working slab stays below 2*max_nodes+keep_depth+1. Evicted totals fold into
 parent summaries. If root children exceed top_children/max_nodes, some are
 necessarily summarized. Streaming evictions are irreversible, so surviving
 descendant names can still vary with traversal order.
-`HomeService` rescans periodically or on request, numbers reports by
-generation (only newer trees are sent), and annotates growth per retained path
-(only for complete scans; budget stops, partial roots and hard-link tracking
-exhaustion neither annotate growth nor replace a baseline). Folding detail
-with exact totals remains eligible. Display names are capped at 256 characters;
-an optional hex-encoded raw filename key (at most 510 ASCII bytes) identifies
-paths for growth/navigation. Legacy helper nodes fall back to their names.
-Breadcrumbs use display names, and new trees truncate navigation to the deepest
-surviving prefix. `RootPolicy` decides how roots
+`HomeService` rescans periodically or on request, caches up to eight scanned
+roots (preserving their trees and growth baselines across root switches),
+numbers reports by generation (only newer trees are sent), and annotates growth
+per retained path (only for complete scans; budget stops, partial roots and
+hard-link tracking exhaustion neither annotate growth nor replace a baseline).
+Folding detail with exact totals remains eligible. Display names are capped at
+256 characters; an optional hex-encoded raw filename key (at most 510 ASCII
+bytes) identifies paths for growth/navigation. Legacy helper nodes fall back to
+their names. Breadcrumbs use display names, and new trees truncate navigation
+to the deepest surviving prefix. `RootPolicy` decides how roots
 open: `Follow` (UI, like du) or `Allowed` (helper: roots from the root-owned
-/etc/dwtop/scan-roots, then /etc/spctop/scan-roots, then
-/etc/disktop/scan-roots. Only a safely absent policy permits fallback; /home is
-the default only if all three are absent. Invalid higher-priority policies fail
-closed without consulting legacy files. Policy reads probe beyond 64 KiB and
+`/etc/dwtop/scan-roots`; `/home` is the default only when `/etc/dwtop/scan-roots`
+is safely absent. Policy reads probe beyond 64 KiB and
 reject oversized files, invalid UTF-8, invalid paths and more than 64 roots in
 their entirety. A selected policy disappearing during loading denies scans
 instead of enabling defaults. Roots are opened component by component with

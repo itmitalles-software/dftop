@@ -110,17 +110,6 @@ impl Lang {
         )
     }
 
-    pub fn helper_outdated(self) -> String {
-        match self {
-            Self::En => "Helper is older than this dwtop; fill levels are added without it. \
-                         Rerun scripts/setup-helper.sh to update it"
-                .into(),
-            Self::De => "Helper ist älter als dieses dwtop; Füllstände werden ohne ihn ergänzt. \
-                         scripts/setup-helper.sh erneut ausführen, um ihn zu aktualisieren"
-                .into(),
-        }
-    }
-
     /// A home scan problem. `english` is the collector's English message;
     /// its OS error detail is kept as it is.
     pub fn home_error(self, kind: HomeErrorKind, root: &str, english: &str) -> String {

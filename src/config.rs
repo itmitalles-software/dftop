@@ -120,20 +120,43 @@ pub enum SortKey {
     Name,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SpaceSort {
+    #[default]
+    Mount,
+    UsePercent,
+    Used,
+    Free,
+    Inodes,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HomeSort {
+    #[default]
+    Size,
+    GrowthPrev,
+    GrowthStart,
+    Files,
+    Name,
+}
+
 /// The table below the disk overview.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum View {
     #[serde(rename = "io", alias = "processes")]
-    Processes,
+    Io,
     #[default]
-    Filesystems,
+    #[serde(rename = "filesystems", alias = "space")]
+    Space,
     Home,
 }
 
 impl View {
     pub fn next(self, direction: i32) -> Self {
-        let views = [Self::Filesystems, Self::Home, Self::Processes];
+        let views = [Self::Space, Self::Home, Self::Io];
         let index = views.iter().position(|view| *view == self).unwrap_or(0);
         views[(index as i64 + i64::from(direction)).rem_euclid(views.len() as i64) as usize]
     }
@@ -217,7 +240,7 @@ impl Default for Settings {
             graph_style: GraphStyle::Steps,
             read_color: PlotColor::Green,
             write_color: PlotColor::Yellow,
-            view: View::Filesystems,
+            view: View::Space,
             sort: SortKey::Io,
             show_idle: false,
             language: Language::Auto,
@@ -382,6 +405,4 @@ impl std::error::Error for RootWithForeignSettings {}
 #[derive(Clone, Debug)]
 pub struct ConfigFile {
     path: PathBuf,
-    previous_path: Option<PathBuf>,
-    legacy_path: Option<PathBuf>,
 }

@@ -440,75 +440,6 @@ def vanished_device(binary, config_home):
     print("PASS vanished device: visible warning, automatic fallback, saved choice preserved")
 
 
-def legacy_preferences(binary, config_home):
-    legacy = config_home / "disktop/config.json"
-    current = config_home / "dwtop/config.json"
-    legacy.parent.mkdir(mode=0o700, parents=True)
-    original = json.dumps({"view": "processes", "home_path": "/srv", "future_option": True})
-    legacy.write_text(original)
-    legacy.chmod(0o600)
-    stdout, stderr = run_once(binary, config_home, "--interval", "0.1")
-    assert "READ/s" not in stdout and "SPACE " in stdout, "legacy process default did not migrate"
-    assert "future_option" in stderr, "legacy unknown key was not reported"
-    assert not current.exists(), "reading legacy preferences wrote a new file"
-    with Terminal(binary, config_home) as terminal:
-        terminal.send(F12)
-        terminal.wait_for(lambda: read_saved(current) is not None, "F12 migrated legacy settings")
-        saved = read_saved(current)
-        assert saved["view"] == "filesystems" and saved["home_path"] == "/srv", saved
-        assert saved["future_option"] is True, saved
-        terminal.send(b"i" + F12)
-        terminal.wait_for(lambda: read_saved(current)["view"] == "io", "F12 persisted explicit I/O")
-        terminal.quit()
-    assert legacy.read_text() == original, "migration modified the original file"
-    legacy.write_text("invalid")
-    stdout, _ = run_once(binary, config_home, "--interval", "0.1")
-    assert "READ/s" in stdout, "new I/O preference lost to legacy/default preferences"
-    print("PASS migration: legacy processes opens Space; F12 preserves values; explicit new I/O wins")
-
-
-def spctop_preferences(binary, config_home):
-    previous = config_home / "spctop/config.json"
-    oldest = config_home / "disktop/config.json"
-    current = config_home / "dwtop/config.json"
-    for path in (previous, oldest):
-        path.parent.mkdir(mode=0o700, parents=True)
-    original = json.dumps({"view": "io", "home_path": "/srv", "future_option": {"keep": True}})
-    previous.write_text(original)
-    previous.chmod(0o600)
-    oldest.write_text(json.dumps({"view": "processes", "home_path": "/oldest"}))
-    oldest.chmod(0o600)
-    stdout, _ = run_once(binary, config_home, "--interval", "0.1")
-    assert "READ/s" in stdout, "spctop I/O choice was migrated to Space or shadowed by disktop"
-    assert not current.exists(), "loading wrote dwtop preferences"
-    previous.write_text("invalid")
-    stdout, stderr = run_once(binary, config_home, "--interval", "0.1")
-    assert "cannot load" in stderr and "spctop/config.json" in stderr, stderr
-    with Terminal(binary, config_home) as terminal:
-        mark = terminal.send(F2)
-        terminal.expect(b"Options", mark)
-        mark = terminal.send(F12)
-        terminal.expect(b"Save failed:", mark)
-        assert not current.exists(), "invalid intermediate preferences were silently migrated"
-        terminal.send(F10)
-        terminal.quit()
-    previous.write_text(original)
-    with Terminal(binary, config_home) as terminal:
-        terminal.expect(b"COMMAND")
-        terminal.send(F12)
-        terminal.wait_for(lambda: read_saved(current) is not None, "F12 migrated spctop")
-        saved = read_saved(current)
-        assert saved["view"] == "io" and saved["home_path"] == "/srv", saved
-        assert saved["future_option"] == {"keep": True}, saved
-        terminal.quit()
-    assert previous.read_text() == original
-    assert json.loads(oldest.read_text())["home_path"] == "/oldest"
-    previous.write_text("invalid")
-    stdout, stderr = run_once(binary, config_home, "--interval", "0.1")
-    assert "READ/s" in stdout and "cannot load" not in stderr, stderr
-    print("PASS rename chain: dwtop > spctop > disktop; I/O and unknown keys preserved; invalid higher file blocks migration")
-
-
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: python3 tests/setup.py /path/to/dwtop")
@@ -520,8 +451,6 @@ def main():
         german_interface(binary, root / "german")
         disk_overview(binary, root / "overview")
         views_and_home(binary, root / "views")
-        legacy_preferences(binary, root / "legacy")
-        spctop_preferences(binary, root / "previous")
         malformed_settings(binary, root / "malformed")
         vanished_device(binary, root / "vanished")
     print("All Setup and configuration integration checks passed.")

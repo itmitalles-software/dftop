@@ -10,8 +10,8 @@ mod tests;
 
 pub use home::HomeScan;
 pub use pseudo::{MAX_PSEUDO_FILE, Pseudo, read_pseudo, read_pseudo_file};
+pub use storage::default_device;
 use storage::{apply_usage, filesystems};
-pub use storage::{complete_storage, default_device};
 
 use crate::{
     diskstats::{self, Info, Sysfs},
@@ -69,11 +69,7 @@ impl Collector {
         let privileged = helper || unsafe { libc::geteuid() } == 0;
         // Only the helper is restricted: root can read everything anyway.
         let (policy, problem) = if helper {
-            scanner::load_scan_roots_with_legacy(
-                Path::new(scanner::SCAN_ROOTS_PATH),
-                Path::new(scanner::PREVIOUS_SCAN_ROOTS_PATH),
-                Path::new(scanner::LEGACY_SCAN_ROOTS_PATH),
-            )
+            scanner::load_scan_roots(Path::new(scanner::SCAN_ROOTS_PATH))
         } else {
             (RootPolicy::Follow, None)
         };

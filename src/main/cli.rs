@@ -18,9 +18,9 @@ pub(super) enum SortArg {
 #[derive(Clone, Copy, Debug, ValueEnum)]
 pub(super) enum ViewArg {
     #[value(name = "io", alias = "processes")]
-    Processes,
-    #[value(alias = "space")]
-    Filesystems,
+    Io,
+    #[value(name = "filesystems", alias = "space")]
+    Space,
     Home,
 }
 
@@ -120,8 +120,8 @@ pub(super) fn runtime_settings(args: &Args, saved: &Settings, no_color_env: bool
     }
     if let Some(view) = args.view {
         settings.view = match view {
-            ViewArg::Processes => View::Processes,
-            ViewArg::Filesystems => View::Filesystems,
+            ViewArg::Io => View::Io,
+            ViewArg::Space => View::Space,
             ViewArg::Home => View::Home,
         };
     }

@@ -1,9 +1,9 @@
-//! Filesystem capacity, device membership and older-helper completion.
+//! Filesystem capacity and device membership.
 
 use super::pseudo::read_pseudo;
 use crate::{
-    diskstats::{self, Info, Sysfs},
-    model::{Device, DeviceRates, DeviceUsage, Filesystem, Snapshot},
+    diskstats::{self, Sysfs},
+    model::{Device, DeviceRates, DeviceUsage, Filesystem},
     mounts::{self, Mount},
     probe::{self, MountProber, Outcome},
     text::sanitize,
@@ -124,64 +124,6 @@ pub(super) fn apply_usage(
         let swap = members.iter().any(|name| swaps.contains(name));
         device.usage = Some(DeviceUsage::from_filesystems(filesystems, members, swap));
     }
-}
-
-/// Fill storage fields that a helper from an older release does not send:
-/// fill levels and the disks below dm/md devices. Everything used here is
-/// readable without privileges: the snapshot's own filesystems (with their
-/// statvfs values), world-readable sysfs links and /proc/swaps. Returns true
-/// when something was missing, so the UI can suggest updating the helper.
-pub fn complete_storage(sysfs: &Sysfs, snapshot: &mut Snapshot) -> bool {
-    let devices = &snapshot.devices;
-    let missing_usage = devices.iter().any(|device| device.usage.is_none());
-    let missing_backing = devices
-        .iter()
-        .any(|device| device.kind.is_stacked() && device.backing_disks.is_empty());
-    if !missing_usage && !missing_backing {
-        return false;
-    }
-    if missing_usage {
-        let mut partitions: HashMap<&str, Vec<String>> = HashMap::new();
-        for device in devices {
-            if let Some(parent) = &device.parent {
-                partitions
-                    .entry(parent.as_str())
-                    .or_default()
-                    .push(device.name.clone());
-            }
-        }
-        let mut holders = HashMap::new();
-        let members: Vec<BTreeSet<String>> = devices
-            .iter()
-            .map(|device| sysfs.descendants_cached(&device.name, &partitions, &mut holders))
-            .collect();
-        apply_usage(&mut snapshot.devices, &members, &snapshot.filesystems);
-    }
-    if missing_backing {
-        let infos: HashMap<String, Info> = snapshot
-            .devices
-            .iter()
-            .map(|device| {
-                (
-                    device.name.clone(),
-                    Info {
-                        kind: device.kind,
-                        partition: device.partition,
-                        parent: device.parent.clone(),
-                        ..Info::default()
-                    },
-                )
-            })
-            .collect();
-        let mut slaves = HashMap::new();
-        for device in &mut snapshot.devices {
-            if device.kind.is_stacked() && device.backing_disks.is_empty() {
-                device.backing_disks =
-                    sysfs.backing_disks_cached(&device.name, &infos, &mut slaves);
-            }
-        }
-    }
-    true
 }
 
 /// Block device names with active swap, from /proc/swaps. Swap files are

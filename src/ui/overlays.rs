@@ -1,7 +1,10 @@
 //! Setup, help and device/view/sort dialogs.
 
 use super::summary::{combined_usage, physical_disks};
-use super::{App, KEY, SORTS, VIEWS, categories, draw_key_bar, inverse, us_label, view_label};
+use super::{
+    App, HOME_SORTS, KEY, SORTS, SPACE_SORTS, VIEWS, categories, draw_key_bar, inverse, us_label,
+    view_label,
+};
 use crate::config::{GraphStyle, Language, PlotColor, View};
 use crate::diskstats;
 use crate::i18n::Lang;
@@ -396,13 +399,24 @@ pub(super) fn draw_sort(frame: &mut Frame<'_>, app: &App, area: Rect) {
     let area = popup(area, 32, 10);
     frame.render_widget(Clear, area);
     let lang = app.lang();
-    let mut state = TableState::default().with_selected(app.picker.min(SORTS.len() - 1));
-    let rows = SORTS.iter().map(|sort| Row::new([sort.label(lang)]));
+    let (header, labels): (&str, Vec<&str>) = match app.settings.view {
+        View::Io => (
+            lang.pick("Sort processes by", "Prozesse sortieren"),
+            SORTS.iter().map(|sort| sort.label(lang)).collect(),
+        ),
+        View::Space => (
+            lang.pick("Sort filesystems by", "Dateisysteme sortieren"),
+            SPACE_SORTS.iter().map(|sort| sort.label(lang)).collect(),
+        ),
+        View::Home => (
+            lang.pick("Sort directories by", "Verzeichnisse sortieren"),
+            HOME_SORTS.iter().map(|sort| sort.label(lang)).collect(),
+        ),
+    };
+    let mut state = TableState::default().with_selected(app.picker.min(labels.len() - 1));
+    let rows = labels.into_iter().map(|label| Row::new([label]));
     let table = Table::new(rows, [Constraint::Min(1)])
-        .header(
-            Row::new([lang.pick("Sort processes by", "Prozesse sortieren")])
-                .style(inverse(Color::Green)),
-        )
+        .header(Row::new([header]).style(inverse(Color::Green)))
         .block(
             Block::default()
                 .borders(Borders::ALL)
@@ -459,10 +473,11 @@ const HELP_EN: &[&str] = &[
     "F3 / /         Search the current table",
     "F4 / v         View menu: 1 Space, 2 Home, 3 I/O",
     "F5 / d         Focus a device; Tab / Shift-Tab cycle disks",
-    "F6             Choose process sorting; s cycles it",
+    "F6             Choose table sorting; s cycles it",
     "F9 / Space     Pause / resume display",
     "F12            Save current settings for next start",
     "Up / Down      Select; PgUp / PgDn scroll",
+    "Space view     Enter opens selected mount in Home",
     "Home view      Enter/Right open, Backspace/Left up,",
     "               r rescan, a allocated/apparent size",
     "q / F10 / Ctrl-C Quit",
@@ -517,10 +532,11 @@ const HELP_DE: &[&str] = &[
     "F3 / /         Aktuelle Tabelle durchsuchen",
     "F4 / v         Ansichtsmenü: 1 Speicher, 2 Home, 3 I/O",
     "F5 / d         Gerät fokussieren; Tab / Umschalt-Tab wechselt",
-    "F6             Prozess-Sortierung wählen; s wechselt",
+    "F6             Tabellen-Sortierung wählen; s wechselt",
     "F9 / Leertaste Anzeige anhalten / fortsetzen",
     "F12            Aktuelle Einstellungen für den nächsten Start speichern",
     "Hoch / Runter  Auswählen; Bild hoch / runter blättert",
+    "Speicher       Enter öffnet Einhängepunkt in Home",
     "Home-Ansicht   Enter/Rechts öffnet, Rücktaste/Links hoch,",
     "               r neu scannen, a belegt/scheinbar",
     "q / F10 / Strg-C Beenden",
@@ -631,7 +647,7 @@ pub(super) fn draw_devices(frame: &mut Frame<'_>, app: &App, area: Rect) {
         lang.pick("all", "alle").to_string(),
         lang.pick("no focus", "kein Fokus").to_string(),
         String::new(),
-        if app.settings.view == View::Processes {
+        if app.settings.view == View::Io {
             rate(total.as_ref())
         } else {
             let (used, total) = combined_usage(app);
@@ -666,7 +682,7 @@ pub(super) fn draw_devices(frame: &mut Frame<'_>, app: &App, area: Rect) {
                     .unwrap_or_default()
             ),
             used(device),
-            if app.settings.view == View::Processes {
+            if app.settings.view == View::Io {
                 rate(device.rates.as_ref())
             } else {
                 device
@@ -701,7 +717,7 @@ pub(super) fn draw_devices(frame: &mut Frame<'_>, app: &App, area: Rect) {
             lang.pick("DEVICE", "GERÄT"),
             lang.pick("TYPE / SIZE", "TYP / GRÖSSE"),
             us_label(lang),
-            if app.settings.view == View::Processes {
+            if app.settings.view == View::Io {
                 lang.pick("READ WRITE /s", "LESEN SCHREIB /s")
             } else {
                 lang.pick("FREE", "FREI")

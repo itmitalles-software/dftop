@@ -39,16 +39,11 @@ pub(super) fn combined_usage(app: &App) -> (u64, u64) {
         total = total.saturating_add(filesystem_used.saturating_add(available));
     };
     for usage in physical_disks(app).filter_map(|device| device.usage.as_ref()) {
-        let keys = if usage.accounting_keys.is_empty() {
-            &usage.block_devices
-        } else {
-            &usage.accounting_keys
-        };
-        if keys.is_empty() {
+        if usage.accounting_keys.is_empty() {
             add(usage.used_bytes, usage.available_bytes);
             continue;
         }
-        for name in keys {
+        for name in &usage.accounting_keys {
             if !seen.insert(name.as_str()) {
                 continue;
             }
@@ -73,7 +68,7 @@ pub(super) fn combined_usage(app: &App) -> (u64, u64) {
 /// The row below the title: details of the focused device, or of all disks.
 pub(super) fn summary_line(app: &App, width: u16) -> String {
     let lang = app.lang();
-    if app.settings.view != View::Processes {
+    if app.settings.view != View::Io {
         let (used, total, partial) = if let Some(name) = &app.device {
             let Some(device) = app.selected_device() else {
                 return format!("[{name}] {}", lang.pick("unavailable", "nicht verfügbar"));
@@ -259,7 +254,7 @@ pub(super) fn summary_line(app: &App, width: u16) -> String {
 
 pub(super) fn graph_note(app: &App) -> String {
     let lang = app.lang();
-    if app.settings.view != View::Processes {
+    if app.settings.view != View::Io {
         return match lang {
             Lang::En => format!(
                 "used-space history 0-100% over {}s",

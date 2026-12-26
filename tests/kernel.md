@@ -1,7 +1,7 @@
 # Real kernel integration checks
 
-`kernel.py` covers [issue #7](https://github.com/itmitalles-de/dwtop/issues/7)
-and [issue #23](https://github.com/itmitalles-de/dwtop/issues/23)
+`kernel.py` covers [issue #7](https://github.com/itmitalles-software/dwtop/issues/7)
+and [issue #23](https://github.com/itmitalles-software/dwtop/issues/23)
 in a **fresh disposable QEMU/KVM VM**. It must never run on the workstation,
 on a production guest, or in a container sharing the workstation's kernel.
 It requires explicit `--isolated-vm`, root, a private mount namespace and

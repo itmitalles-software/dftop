@@ -18,7 +18,6 @@ use clap::Parser;
 use cli::{Args, runtime_settings};
 use dwtop::collector::{HomeScan, default_device};
 use dwtop::config::{ConfigFile, Settings};
-use dwtop::diskstats;
 use dwtop::helper::{Client, HelperError};
 use dwtop::i18n::Lang;
 use dwtop::shutdown::SignalGuard;
@@ -78,8 +77,6 @@ fn main() -> Result<()> {
         match Client::start() {
             Ok(client) => Source::Helper {
                 client,
-                sysfs: diskstats::Sysfs::default(),
-                outdated: false,
                 local_home: Box::new(HomeScan::unprivileged()),
                 local: false,
                 generations: HomeGenerations::default(),
@@ -121,11 +118,6 @@ fn main() -> Result<()> {
         && error.downcast_ref::<HelperError>() != Some(&HelperError::NotInstalled)
     {
         eprintln!("Helper: {error:#}. Run scripts/setup-helper.sh once; see README.");
-    }
-    if matches!(source, Source::Helper { outdated: true, .. }) {
-        let notice = Notice::HelperOutdated;
-        eprintln!("{}", notice.text(Lang::En));
-        notices.push(notice);
     }
     if let Some(name) = app.device.clone()
         && !first.devices.iter().any(|device| device.name == name)

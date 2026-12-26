@@ -6,7 +6,7 @@ default-run = "dwtop"
 rust-version = "1.88"
 description = "A Linux storage-space monitor with used-space history, directory growth and a separate I/O view"
 license = "GPL-3.0-or-later"
-repository = "https://github.com/itmitalles-de/dwtop"
+repository = "https://github.com/itmitalles-software/dwtop"
 
 [dependencies]
 anyhow = "1.0"

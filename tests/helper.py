@@ -38,8 +38,6 @@ SCAN_CAPS = 1 << 2
 FILE_CAPS = "cap_dac_read_search,cap_sys_ptrace=ep"
 HOME = Path("/srv/dwtop-home")
 SCAN_ROOTS = Path("/etc/dwtop/scan-roots")
-PREVIOUS_SCAN_ROOTS = Path("/etc/spctop/scan-roots")
-LEGACY_SCAN_ROOTS = Path("/etc/disktop/scan-roots")
 SECRET_NAME = "secret-file-name-never-reported"
 MIB = 1024 * 1024
 
@@ -283,8 +281,8 @@ def check_scan_roots(binary, account):
           "escape and an unsafe allowlist fall back to unprivileged scans")
 
 
-def check_policy_migration(binary, account):
-    """Legacy policies preserve restrictions; invalid policies never widen scans."""
+def check_policy_validation(binary, account):
+    """Invalid, oversized or unsafe policies never widen scans; safe absence grants /home."""
     def expect(root, privileged):
         code, snapshot, errors = run_scan(binary, account, root, scan=False)
         assert code == 0, errors
@@ -293,63 +291,22 @@ def check_policy_migration(binary, account):
         assert home["privileged"] == privileged, home
 
     try:
-        SCAN_ROOTS.unlink()
-        write_scan_roots(f"{HOME}\n", path=LEGACY_SCAN_ROOTS)
-        expect(HOME, True)
-        expect("/home", False)
-
-        # Intermediate spctop policy wins over disktop without merging roots.
-        write_scan_roots("/home\n", path=PREVIOUS_SCAN_ROOTS)
-        expect("/home", True)
-        expect(HOME, False)
-        # A valid dwtop policy wins over both older names.
         write_scan_roots(f"{HOME}\n")
         expect(HOME, True)
         expect("/home", False)
-        # Malformed current policy must not fall back to either valid old one.
+
+        # Malformed policy denies all roots.
         write_scan_roots("/home\nrelative\n")
         expect("/home", False)
         expect(HOME, False)
-        SCAN_ROOTS.unlink()
-        # Intermediate invalid, oversized and unsafe policies likewise deny all.
-        for contents in ("/home\nrelative\n", "#" + "x" * 65533 + "\n/srv/private\n"):
-            write_scan_roots(contents, path=PREVIOUS_SCAN_ROOTS)
-            expect("/home", False)
-            expect(HOME, False)
-        write_scan_roots("/home\n", mode=0o666, path=PREVIOUS_SCAN_ROOTS)
-        expect("/home", False)
-        expect(HOME, False)
-        PREVIOUS_SCAN_ROOTS.unlink()
-        PREVIOUS_SCAN_ROOTS.symlink_to("/nonexistent-dwtop-policy")
-        expect("/home", False)
-        expect(HOME, False)
-        PREVIOUS_SCAN_ROOTS.unlink()
-        PREVIOUS_SCAN_ROOTS.parent.rmdir()
-        PREVIOUS_SCAN_ROOTS.parent.symlink_to("/nonexistent-dwtop-policy")
-        expect("/home", False)
-        expect(HOME, False)
-        PREVIOUS_SCAN_ROOTS.parent.unlink()
-        expect(HOME, True)
 
-        # The new policy replaces the old one, rather than merging allowed roots.
-        write_scan_roots("/home\n")
-        expect("/home", True)
-        expect(HOME, False)
-
-        # Truncating an oversized file exactly after '/' must not grant every
-        # directory. Exercise the real root-owned current and legacy policies,
-        # including refusal to fall back to a valid legacy policy.
+        # Truncating an oversized file must not grant any directory.
         oversized = "#" + "x" * 65533 + "\n/srv/private\n"
         write_scan_roots(oversized)
         for root in ("/etc", "/home", HOME):
             expect(root, False)
-        SCAN_ROOTS.unlink()
-        write_scan_roots(oversized, path=LEGACY_SCAN_ROOTS)
-        for root in ("/etc", "/home", HOME):
-            expect(root, False)
-        write_scan_roots(f"{HOME}\n", path=LEGACY_SCAN_ROOTS)
 
-        # Invalid new policy must not fall back to the valid restrictive old one.
+        # Unsafe permissions or symlinked policy deny all.
         write_scan_roots("/home\n", mode=0o666)
         expect("/home", False)
         expect(HOME, False)
@@ -365,39 +322,21 @@ def check_policy_migration(binary, account):
         expect("/home", False)
         expect(HOME, False)
         SCAN_ROOTS.parent.unlink()
-        SCAN_ROOTS.parent.mkdir(mode=0o755)
 
-        # With the new policy absent, unsafe legacy parents/files still deny.
-        LEGACY_SCAN_ROOTS.chmod(0o666)
-        expect("/home", False)
-        expect(HOME, False)
-        LEGACY_SCAN_ROOTS.unlink()
-        LEGACY_SCAN_ROOTS.parent.chmod(0o777)
-        expect("/home", False)
-        expect(HOME, False)
-        LEGACY_SCAN_ROOTS.parent.chmod(0o755)
-        LEGACY_SCAN_ROOTS.parent.rmdir()
-        LEGACY_SCAN_ROOTS.parent.symlink_to("/nonexistent-dwtop-policy")
-        expect("/home", False)
-        expect(HOME, False)
-        LEGACY_SCAN_ROOTS.parent.unlink()
-
-        # Only safe absence of all three policies grants the documented /home default.
+        # Only safe absence grants the documented /home default.
         expect("/home", True)
         expect(HOME, False)
     finally:
-        for path in (SCAN_ROOTS, PREVIOUS_SCAN_ROOTS, LEGACY_SCAN_ROOTS):
-            if path.parent.is_symlink():
-                path.parent.unlink()
-            else:
-                if os.path.lexists(path):
-                    path.unlink()
-                if path.parent.exists():
-                    path.parent.chmod(0o755)
-                    path.parent.rmdir()
+        if SCAN_ROOTS.parent.is_symlink():
+            SCAN_ROOTS.parent.unlink()
+        else:
+            if os.path.lexists(SCAN_ROOTS):
+                SCAN_ROOTS.unlink()
+            if SCAN_ROOTS.parent.exists():
+                SCAN_ROOTS.parent.chmod(0o755)
+                SCAN_ROOTS.parent.rmdir()
         write_scan_roots(f"# test root\n{HOME}\n")
-    print("PASS policy migration: legacy restrictions, new precedence, oversized and invalid file/ancestor "
-          "fail-closed behavior and safe /home default")
+    print("PASS policy validation: oversized and invalid file/ancestor fail-closed behavior and safe /home default")
 
 
 def check_no_helper(binary, account):
@@ -839,8 +778,6 @@ def main():
     assert not os.path.lexists(HELPER) and not os.path.lexists(RECEIPT), "Refusing a pre-existing helper installation"
     assert not os.path.lexists(HOME), f"Refusing a pre-existing {HOME}"
     assert not os.path.lexists(SCAN_ROOTS.parent), f"Refusing a pre-existing {SCAN_ROOTS.parent}"
-    assert not os.path.lexists(PREVIOUS_SCAN_ROOTS.parent), f"Refusing a pre-existing {PREVIOUS_SCAN_ROOTS.parent}"
-    assert not os.path.lexists(LEGACY_SCAN_ROOTS.parent), f"Refusing a pre-existing {LEGACY_SCAN_ROOTS.parent}"
     binary = args.binary.resolve(strict=True)
     helper_binary = args.helper_binary.resolve(strict=True)
     script = Path(__file__).resolve().parents[1] / "scripts/setup-helper.sh"
@@ -869,7 +806,7 @@ def main():
                 check_other_users(binary, account)
                 check_home_scan(binary, account)
                 check_scan_roots(binary, account)
-                check_policy_migration(binary, account)
+                check_policy_validation(binary, account)
                 check_no_helper(binary, account)
                 check_protocol(account)
                 check_policy_aliases(account)
@@ -883,11 +820,10 @@ def main():
             if os.path.lexists(path):
                 path.unlink()
         shutil.rmtree(HOME, ignore_errors=True)
-        for directory in (SCAN_ROOTS.parent, PREVIOUS_SCAN_ROOTS.parent, LEGACY_SCAN_ROOTS.parent):
-            if directory.is_symlink():
-                directory.unlink()
-            else:
-                shutil.rmtree(directory, ignore_errors=True)
+        if SCAN_ROOTS.parent.is_symlink():
+            SCAN_ROOTS.parent.unlink()
+        else:
+            shutil.rmtree(SCAN_ROOTS.parent, ignore_errors=True)
     print("All capability helper checks passed.")
 
 

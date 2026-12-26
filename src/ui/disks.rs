@@ -8,7 +8,8 @@ use crate::config::View;
 use crate::i18n::Lang;
 use crate::model::Device;
 use crate::text::{
-    Columns, format_bytes, format_bytes_short, format_bytes_tiny, format_rate, pad, truncate,
+    Columns, format_bytes, format_bytes_short, format_bytes_tiny, format_delta, format_rate, pad,
+    truncate,
 };
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -357,7 +358,7 @@ pub(super) fn draw_disk(
 ) {
     let meters = disk_meters(app, device, scale);
     let line = |y: u16, x: u16, width: u16| Rect::new(x, area.y + y, width, 1);
-    if app.settings.view != View::Processes {
+    if app.settings.view != View::Io {
         if style == BlockStyle::Row {
             let name_width = name_width.min(area.width.saturating_sub(1));
             frame.render_widget(
@@ -397,10 +398,21 @@ pub(super) fn draw_disk(
                     || "-".to_owned(),
                     |usage| format_bytes(usage.available_bytes as f64),
                 );
-            frame.render_widget(
-                Paragraph::new(format!("{} {free}", app.lang().pick("Free", "Frei"))),
-                line(2, area.x, area.width),
-            );
+            let mut text = format!("{} {free}", app.lang().pick("Free", "Frei"));
+            if let Some(history) = app.device_history(&device.name)
+                && let Some(first) = history.iter().find_map(|sample| sample.used_bytes)
+                && let Some(last) = history.iter().rev().find_map(|sample| sample.used_bytes)
+            {
+                let delta =
+                    (last as i128 - first as i128).clamp(i64::MIN.into(), i64::MAX.into()) as i64;
+                if delta != 0 {
+                    let candidate = format!("{text}  Δ {}", format_delta(delta));
+                    if candidate.columns() <= usize::from(area.width) {
+                        text = candidate;
+                    }
+                }
+            }
+            frame.render_widget(Paragraph::new(text), line(2, area.x, area.width));
         }
         if style.has_graph() && area.height >= 6 {
             draw_disk_graph(

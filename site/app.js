@@ -1,6 +1,5 @@
 const root = document.documentElement;
-// Preserve existing visitor preferences on the unchanged site origin.
-const STORAGE = { theme: 'disktop-theme', lang: 'disktop-lang' };
+const STORAGE = { theme: 'dwtop-theme', lang: 'dwtop-lang' };
 
 function writeStored(key, value) {
   try {
@@ -94,7 +93,7 @@ const DE = {
   installText: 'Aus dem Quellcode bauen und in dein Benutzerverzeichnis installieren. dwtop läuft sofort als normaler Benutzer; der optionale Helfer ergänzt die Prozesse aller Benutzer und die Verzeichnisgrößen unter freigegebenen Wurzeln (Standard <code>/home</code>). So oder so startest du <code>dwtop</code> ohne sudo.',
   requirements: 'Du brauchst Linux und Rust 1.88+. Die Befehle hier gelten für Ubuntu 24.04 oder neuer.',
   adminSummary: 'Was macht der optionale Helfer?',
-  adminText: 'Ohne ihn zeigt dwtop deine eigenen Prozesse und die Verzeichnisse, die du lesen darfst, und sagt, wie viele Prozesse verborgen sind. Die Einrichtung des Helfers erfordert einmalig eine Authentifizierung als Administrator und installiert einen root-eigenen Collector mit nur <code>cap_dac_read_search</code> und <code>cap_sys_ptrace</code>. Mitglieder deiner primären Gruppe sehen dann das Speicher-I/O aller Prozesse und die Namen und Größen der Verzeichnisse unter den Scan-Wurzeln, die ein Administrator in <code>/etc/dwtop/scan-roots</code> einträgt (Standard <code>/home</code>), nie Dateinamen oder Inhalte. Eine geteilte primäre Gruppe lehnt die Einrichtung ohne ausdrückliche Zustimmung ab, und wer sich als Administrator authentifiziert, muss deinem Checkout vertrauen, denn root installiert den von dir gebauten Helfer. Die Terminal-Oberfläche selbst erhält nie Rechte. Bei bestehenden Installationen gilt die Reihenfolge <code>/etc/dwtop/scan-roots</code>, <code>/etc/spctop/scan-roots</code>, <code>/etc/disktop/scan-roots</code>; nur eine fehlende Datei führt zur nächsten. Eine ungültige Richtlinie wird abgewiesen. Nur wenn alle drei Dateien fehlen, gilt <code>/home</code> als Standard.',
+  adminText: 'Ohne ihn zeigt dwtop deine eigenen Prozesse und die Verzeichnisse, die du lesen darfst, und sagt, wie viele Prozesse verborgen sind. Die Einrichtung des Helfers erfordert einmalig eine Authentifizierung als Administrator und installiert einen root-eigenen Collector mit nur <code>cap_dac_read_search</code> und <code>cap_sys_ptrace</code>. Mitglieder deiner primären Gruppe sehen dann das Speicher-I/O aller Prozesse und die Namen und Größen der Verzeichnisse unter den Scan-Wurzeln, die ein Administrator in <code>/etc/dwtop/scan-roots</code> einträgt (Standard <code>/home</code>), nie Dateinamen oder Inhalte. Eine geteilte primäre Gruppe lehnt die Einrichtung ohne ausdrückliche Zustimmung ab, und wer sich als Administrator authentifiziert, muss deinem Checkout vertrauen, denn root installiert den von dir gebauten Helfer. Die Terminal-Oberfläche selbst erhält nie Rechte. Eine ungültige Richtlinie wird abgewiesen; nur wenn <code>/etc/dwtop/scan-roots</code> fehlt, gilt <code>/home</code> als Standard.',
   helperLink: 'Lies, wie der Helfer funktioniert',
   accessNote: 'Open Source unter der GNU GPLv3 oder neuer. Zum Klonen ist kein GitHub-Konto nötig.',
   installHeading: 'Aus dem Quellcode installieren',

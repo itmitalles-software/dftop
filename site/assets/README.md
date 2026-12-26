@@ -1,16 +1,15 @@
 # Public site assets
 
-`disktop-demo.png` and `disktop-filesystems.png` show the default dwtop Space
-view. `disktop-home.png` shows directory sizes and growth; `dwtop-io.png` shows
-the secondary I/O view. `disktop-demo.mp4` demonstrates Space, Home (including
-navigation into a directory), the view menu, I/O, return to Space, and F2 Setup.
-The existing asset filenames retain the former project name for compatibility.
+`dwtop-demo.png` shows the default dwtop Space view. `dwtop-home.png` shows
+directory sizes and growth; `dwtop-io.png` shows the secondary I/O view.
+`dwtop-demo.mp4` demonstrates Space, Home (including navigation into a
+directory), the view menu, I/O, return to Space, and F2 Setup.
 
 All terminal media show the real release binary in explicit `--demo` mode at
 120 × 36 after the 60-second history has filled. Disks, rates, fill levels,
 processes and directories are synthetic. These are deliberate public product
-assets, not live captures or desktop screenshots. Media was refreshed for the
-dwtop rename in [issue #18](https://github.com/itmitalles-de/dwtop/issues/18).
+assets, not live captures or desktop screenshots. Media was refreshed in
+[issue #18](https://github.com/itmitalles-software/dwtop/issues/18).
 
 They were made by running the release binary in a pseudo-terminal with an empty
 config directory and `LANG=en_US.UTF-8`, rendering the pyte screen buffer with

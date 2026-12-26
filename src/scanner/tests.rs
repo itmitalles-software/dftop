@@ -697,10 +697,10 @@ fn user_replaceable_scan_roots_never_authorize_startup_aliases() {
 }
 
 #[test]
-fn policy_migration_never_uses_defaults_below_unsafe_ancestors() {
-    let tree = TempTree::new("policy-migration");
+fn policy_never_uses_defaults_below_unsafe_ancestors() {
+    let tree = TempTree::new("policy-ancestors");
     let missing = PathBuf::from(format!(
-        "/nonexistent-dwtop-migration-{}-{}",
+        "/nonexistent-dwtop-ancestors-{}-{}",
         std::process::id(),
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -708,32 +708,23 @@ fn policy_migration_never_uses_defaults_below_unsafe_ancestors() {
             .as_nanos()
     ));
     let current = missing.join("dwtop/scan-roots");
-    let legacy = missing.join("disktop/scan-roots");
-    let (policy, problem) = load_scan_roots_with_legacy(&current, &legacy, &legacy);
+    let (policy, problem) = load_scan_roots(&current);
     assert!(problem.is_none());
     assert!(policy.allows(Path::new("/home/alice")));
     assert!(!policy.allows(Path::new("/root")));
 
-    // Missing policy below a writable/user-owned parent is an error,
-    // whether it is the current policy or the legacy fallback.
+    // Missing policy below a writable/user-owned parent is an error.
     let unsafe_missing = tree.0.join("missing/scan-roots");
-    for (new, old) in [(&unsafe_missing, &legacy), (&current, &unsafe_missing)] {
-        let (policy, problem) = load_scan_roots_with_legacy(new, old, old);
-        assert_eq!(policy, RootPolicy::Allowed(Vec::new()));
-        assert!(problem.unwrap().contains("root-owned"));
-    }
+    let (policy, problem) = load_scan_roots(&unsafe_missing);
+    assert_eq!(policy, RootPolicy::Allowed(Vec::new()));
+    assert!(problem.unwrap().contains("root-owned"));
 
     // /proc/self is a root-owned symlink under trusted /proc. Looking only
     // at the missing leaf would miss it and incorrectly enable /home.
     let symlink_parent = Path::new("/proc/self/nonexistent-dwtop-policy/scan-roots");
-    for (new, old) in [
-        (symlink_parent, legacy.as_path()),
-        (current.as_path(), symlink_parent),
-    ] {
-        let (policy, problem) = load_scan_roots_with_legacy(new, old, old);
-        assert_eq!(policy, RootPolicy::Allowed(Vec::new()));
-        assert!(problem.unwrap().contains("/proc/self"));
-    }
+    let (policy, problem) = load_scan_roots(symlink_parent);
+    assert_eq!(policy, RootPolicy::Allowed(Vec::new()));
+    assert!(problem.unwrap().contains("/proc/self"));
 }
 
 #[test]
@@ -1072,6 +1063,22 @@ fn service_scans_reports_growth_and_follows_reconfiguration() {
         None,
         "new root resets growth"
     );
+    // Switching back to the original root restores its cached report and
+    // preserves both its previous and initial growth baselines.
+    service.configure(tree.0.clone(), Duration::from_secs(3600));
+    let restored = service
+        .report_if_newer(third.generation)
+        .expect("cached report should be restored immediately");
+    assert_eq!(restored.root, sanitize_bytes(tree.0.as_os_str().as_bytes()));
+    assert!(child(&restored, 0, "grow").growth_previous.unwrap() >= 128 * 1024);
+    fs::write(tree.0.join("grow/more.bin"), vec![9u8; 64 * 1024]).unwrap();
+    service.rescan();
+    let fourth = wait(restored.generation);
+    let grow = child(&fourth, 0, "grow");
+    assert!(grow.growth_previous.unwrap() >= 64 * 1024);
+    assert!(grow.growth_start.unwrap() >= 192 * 1024);
+    assert!(grow.growth_start.unwrap() > grow.growth_previous.unwrap());
+
     service.configure(
         PathBuf::from("/nonexistent-dwtop"),
         Duration::from_secs(3600),

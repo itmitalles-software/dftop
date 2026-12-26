@@ -20,7 +20,6 @@ pub use policy::RootNotAllowed;
 pub use policy::RootPolicy;
 pub use policy::is_not_allowed;
 pub use policy::load_scan_roots;
-pub use policy::load_scan_roots_with_legacy;
 pub use policy::validate_root;
 pub use service::HomeService;
 pub use walk::scan;
@@ -36,8 +35,6 @@ pub const MAX_NAME_CHARS: usize = 256;
 /// Root-owned list of the trees the helper may scan, one absolute path per
 /// line; `#` starts a comment. Without the file only /home is allowed.
 pub const SCAN_ROOTS_PATH: &str = "/etc/dwtop/scan-roots";
-pub const PREVIOUS_SCAN_ROOTS_PATH: &str = "/etc/spctop/scan-roots";
-pub const LEGACY_SCAN_ROOTS_PATH: &str = "/etc/disktop/scan-roots";
 pub const DEFAULT_SCAN_ROOTS: &[&str] = &["/home"];
 const MAX_SCAN_ROOTS: usize = 64;
 const MAX_POLICY_BYTES: usize = 64 * 1024;

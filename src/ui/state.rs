@@ -1,6 +1,6 @@
 //! Snapshot history, selection and visible table rows.
 
-use super::{App, HomeEntry, HomeEntryKind, Overlay, Sample, Sort};
+use super::{App, HomeEntry, HomeEntryKind, HomeSort, Overlay, Sample, Sort, SpaceSort};
 use crate::config::{Settings, View};
 use crate::diskstats;
 use crate::i18n::Lang;
@@ -33,6 +33,8 @@ impl App {
             touched: BTreeSet::new(),
             system_lang: Lang::En,
             settings,
+            space_sort: SpaceSort::default(),
+            home_sort: HomeSort::default(),
             notice: None,
             notice_error: false,
             paused: false,
@@ -241,6 +243,11 @@ impl App {
                 write: rates.map(|rates| rates.write_rate),
                 util: rates.map(|rates| rates.utilization_percent),
                 used: device.usage.as_ref().and_then(|usage| usage.percent()),
+                used_bytes: device
+                    .usage
+                    .as_ref()
+                    .filter(|usage| usage.percent().is_some())
+                    .map(|usage| usage.used_bytes),
             });
             while history
                 .front()
@@ -303,7 +310,8 @@ impl App {
 
     pub fn filesystem_rows(&self) -> Vec<&Filesystem> {
         let filter = self.filter.to_lowercase();
-        self.snapshot
+        let mut rows: Vec<_> = self
+            .snapshot
             .filesystems
             .iter()
             .filter(|row| {
@@ -328,7 +336,33 @@ impl App {
                     .to_lowercase()
                     .contains(&filter)
             })
-            .collect()
+            .collect();
+        match self.space_sort {
+            SpaceSort::Mount => {}
+            SpaceSort::UsePercent => rows.sort_by(|a, b| {
+                b.use_percent()
+                    .unwrap_or(-1.0)
+                    .total_cmp(&a.use_percent().unwrap_or(-1.0))
+                    .then_with(|| a.mount_point.cmp(&b.mount_point))
+            }),
+            SpaceSort::Used => rows.sort_by(|a, b| {
+                b.used_bytes
+                    .cmp(&a.used_bytes)
+                    .then_with(|| a.mount_point.cmp(&b.mount_point))
+            }),
+            SpaceSort::Free => rows.sort_by(|a, b| {
+                b.available_bytes
+                    .cmp(&a.available_bytes)
+                    .then_with(|| a.mount_point.cmp(&b.mount_point))
+            }),
+            SpaceSort::Inodes => rows.sort_by(|a, b| {
+                b.inode_percent()
+                    .unwrap_or(-1.0)
+                    .total_cmp(&a.inode_percent().unwrap_or(-1.0))
+                    .then_with(|| a.mount_point.cmp(&b.mount_point))
+            }),
+        }
+        rows
     }
 
     /// The node shown in the home view and the displayed path below the root.
@@ -393,7 +427,33 @@ impl App {
         }
         let filter = self.filter.to_lowercase();
         entries.retain(|entry| filter.is_empty() || entry.name.to_lowercase().contains(&filter));
-        entries.sort_by(|a, b| b.size.cmp(&a.size).then_with(|| a.name.cmp(&b.name)));
+        entries.sort_by(|a, b| {
+            let order = match self.home_sort {
+                HomeSort::Size => b.size.cmp(&a.size),
+                HomeSort::GrowthPrev => b
+                    .growth_previous
+                    .unwrap_or(i64::MIN)
+                    .cmp(&a.growth_previous.unwrap_or(i64::MIN))
+                    .then_with(|| b.size.cmp(&a.size)),
+                HomeSort::GrowthStart => b
+                    .growth_start
+                    .unwrap_or(i64::MIN)
+                    .cmp(&a.growth_start.unwrap_or(i64::MIN))
+                    .then_with(|| b.size.cmp(&a.size)),
+                HomeSort::Files => b.files.cmp(&a.files).then_with(|| b.size.cmp(&a.size)),
+                HomeSort::Name => {
+                    let rank = |kind: &HomeEntryKind| match kind {
+                        HomeEntryKind::Directory(_) => 0u8,
+                        HomeEntryKind::Files => 1,
+                        HomeEntryKind::Folded => 2,
+                    };
+                    rank(&a.kind)
+                        .cmp(&rank(&b.kind))
+                        .then_with(|| a.name.cmp(&b.name))
+                }
+            };
+            order.then_with(|| a.name.cmp(&b.name))
+        });
         entries
     }
 }

@@ -12,7 +12,7 @@ mod tables;
 #[cfg(test)]
 mod tests;
 
-pub use crate::config::SortKey as Sort;
+pub use crate::config::{HomeSort, SortKey as Sort, SpaceSort};
 pub use layout::{BlockStyle, DiskLayout, disk_layout};
 
 use crate::config::{Field, PlotColor, Settings, View};
@@ -42,8 +42,22 @@ const SORTS: [Sort; 6] = [
     Sort::Pid,
     Sort::Name,
 ];
+const SPACE_SORTS: [SpaceSort; 5] = [
+    SpaceSort::Mount,
+    SpaceSort::UsePercent,
+    SpaceSort::Used,
+    SpaceSort::Free,
+    SpaceSort::Inodes,
+];
+const HOME_SORTS: [HomeSort; 5] = [
+    HomeSort::Size,
+    HomeSort::GrowthPrev,
+    HomeSort::GrowthStart,
+    HomeSort::Files,
+    HomeSort::Name,
+];
 const CATEGORY_COUNT: usize = 5;
-const VIEWS: [View; 3] = [View::Filesystems, View::Home, View::Processes];
+const VIEWS: [View; 3] = [View::Space, View::Home, View::Io];
 const RESCAN_STEPS: [u16; 11] = [1, 2, 5, 10, 15, 30, 60, 120, 240, 720, 1440];
 /// Smallest graph scale, so idle noise does not fill the whole graph.
 const GRAPH_FLOOR: f64 = 64.0 * 1024.0;
@@ -90,10 +104,50 @@ impl Sort {
     }
 }
 
+impl SpaceSort {
+    pub fn next(self) -> Self {
+        let index = SPACE_SORTS
+            .iter()
+            .position(|sort| *sort == self)
+            .unwrap_or(0);
+        SPACE_SORTS[(index + 1) % SPACE_SORTS.len()]
+    }
+
+    pub fn label(self, lang: Lang) -> &'static str {
+        match self {
+            Self::Mount => lang.pick("mount point", "Einhängepunkt"),
+            Self::UsePercent => lang.pick("fill %", "Belegung %"),
+            Self::Used => lang.pick("used", "belegt"),
+            Self::Free => lang.pick("free", "frei"),
+            Self::Inodes => lang.pick("inodes %", "Inodes %"),
+        }
+    }
+}
+
+impl HomeSort {
+    pub fn next(self) -> Self {
+        let index = HOME_SORTS
+            .iter()
+            .position(|sort| *sort == self)
+            .unwrap_or(0);
+        HOME_SORTS[(index + 1) % HOME_SORTS.len()]
+    }
+
+    pub fn label(self, lang: Lang) -> &'static str {
+        match self {
+            Self::Size => lang.pick("size", "Größe"),
+            Self::GrowthPrev => lang.pick("+prev scan", "+letzter Scan"),
+            Self::GrowthStart => lang.pick("+start scan", "+Start-Scan"),
+            Self::Files => lang.pick("files", "Dateien"),
+            Self::Name => lang.pick("name", "Name"),
+        }
+    }
+}
+
 fn view_label(view: View, lang: Lang) -> &'static str {
     match view {
-        View::Processes => "I/O",
-        View::Filesystems => lang.pick("Space", "Speicher"),
+        View::Io => "I/O",
+        View::Space => lang.pick("Space", "Speicher"),
         View::Home => "Home",
     }
 }
@@ -130,6 +184,8 @@ pub struct Sample {
     pub util: Option<f64>,
     /// Fill level of the mounted filesystems in percent.
     pub used: Option<f64>,
+    /// Used bytes across mounted filesystems for net capacity delta in Space view.
+    pub used_bytes: Option<u64>,
 }
 
 /// One row of the home view: a retained directory or a summary.
@@ -160,6 +216,10 @@ pub struct App {
     pub history: BTreeMap<String, VecDeque<Sample>>,
     /// Effective runtime settings, including CLI and environment overrides.
     pub settings: Settings,
+    /// Runtime sort order for the Space filesystem table.
+    pub space_sort: SpaceSort,
+    /// Runtime sort order for the Home directory table.
+    pub home_sort: HomeSort,
     /// Settings as stored in the preferences file.
     saved_settings: Settings,
     /// Preferences the user changed in this session; only these are saved.
@@ -219,12 +279,12 @@ pub fn draw(frame: &mut Frame<'_>, app: &mut App) {
     let body = area.height - 3 - status_rows;
     let rows = u16::from(app.settings.process_rows);
     let reserved = match app.settings.view {
-        View::Processes if rows == 0 => 0,
+        View::Io if rows == 0 => 0,
         // Small terminals keep at most three process rows for the disks.
-        View::Processes if body < 20 => 1 + rows.min(3),
-        View::Processes => 1 + rows,
+        View::Io if body < 20 => 1 + rows.min(3),
+        View::Io => 1 + rows,
         // A short filesystem list must not crowd out fill history.
-        View::Filesystems => ((body / 2).max(TABLE_MIN)).min(
+        View::Space => ((body / 2).max(TABLE_MIN)).min(
             app.filesystem_rows()
                 .len()
                 .max(1)
@@ -237,8 +297,8 @@ pub fn draw(frame: &mut Frame<'_>, app: &mut App) {
     let count = app.overview_devices().len();
     let graphs = app.settings.show_graph
         && (app.settings.show_usage_series
-            || (app.settings.view == View::Processes && app.settings.show_io_series));
-    let mut layout = if app.settings.view == View::Processes {
+            || (app.settings.view == View::Io && app.settings.show_io_series));
+    let mut layout = if app.settings.view == View::Io {
         disk_layout(area.width, body - reserved, count, graphs)
     } else {
         disk_layout_for_view(area.width, body - reserved, count, graphs, true)
@@ -287,10 +347,10 @@ pub fn draw(frame: &mut Frame<'_>, app: &mut App) {
         );
     }
     draw_disks(frame, app, layout_rows[3], layout);
-    if lower > 0 && (app.settings.view != View::Processes || rows > 0) {
+    if lower > 0 && (app.settings.view != View::Io || rows > 0) {
         match app.settings.view {
-            View::Processes => draw_processes(frame, app, layout_rows[4]),
-            View::Filesystems => draw_filesystems(frame, app, layout_rows[4]),
+            View::Io => draw_processes(frame, app, layout_rows[4]),
+            View::Space => draw_filesystems(frame, app, layout_rows[4]),
             View::Home => draw_home(frame, app, layout_rows[4]),
         }
     } else {
@@ -433,7 +493,7 @@ fn status_line(app: &App) -> Option<(String, Color)> {
             Color::Yellow,
         ));
     }
-    if app.demo || app.settings.view != View::Processes {
+    if app.demo || app.settings.view != View::Io {
         return None; // DEMO is labeled in the title; other views show their own state.
     }
     let access = &app.snapshot.process_access;
@@ -481,7 +541,7 @@ fn draw_footer(frame: &mut Frame<'_>, app: &App, area: Rect) {
     if area.width >= 80 {
         keys.push(("F5", lang.pick("Focus", "Fokus")));
     }
-    if app.settings.view == View::Processes && area.width >= 44 {
+    if area.width >= 44 {
         keys.push((
             "F6",
             if wide {

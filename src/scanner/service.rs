@@ -6,13 +6,15 @@ use super::walk::{scan_with, unix_now};
 use crate::model::{HomeErrorKind, HomeReport, HomeStatus, ScanState};
 use crate::text::{sanitize, sanitize_bytes};
 use anyhow::Result;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::io;
 use std::os::unix::ffi::OsStrExt;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
+
+const MAX_CACHED_ROOTS: usize = 8;
 
 /// Annotate allocated growth against earlier scans of the same root, keyed
 /// by the retained directory paths.
@@ -60,8 +62,15 @@ fn annotate(
     }
 }
 
-/// Root, sizes after the previous scan, and sizes after the first scan.
-type History = (PathBuf, HashMap<String, u64>, HashMap<String, u64>);
+#[derive(Clone)]
+struct CachedRoot {
+    root: PathBuf,
+    report: Option<Arc<HomeReport>>,
+    last_finished: Option<Instant>,
+    last_finished_unix: Option<u64>,
+    previous_sizes: Option<HashMap<String, u64>>,
+    first_sizes: Option<HashMap<String, u64>>,
+}
 
 struct State {
     root: PathBuf,
@@ -72,6 +81,10 @@ struct State {
     report: Option<Arc<HomeReport>>,
     last_finished: Option<Instant>,
     last_finished_unix: Option<u64>,
+    previous_sizes: Option<HashMap<String, u64>>,
+    first_sizes: Option<HashMap<String, u64>>,
+    next_generation: u64,
+    cache: VecDeque<CachedRoot>,
     error: Option<(HomeErrorKind, String)>,
 }
 
@@ -112,6 +125,10 @@ impl HomeService {
                 report: None,
                 last_finished: None,
                 last_finished_unix: None,
+                previous_sizes: None,
+                first_sizes: None,
+                next_generation: 0,
+                cache: VecDeque::new(),
                 error: None,
             }),
             wake: Condvar::new(),
@@ -137,16 +154,58 @@ impl HomeService {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// Change the root or interval; a new root discards the old tree and
-    /// growth history and starts scanning at once.
+    /// Change the root or interval; switching roots caches the previous tree
+    /// and growth baselines (up to `MAX_CACHED_ROOTS`) and restores cached data
+    /// when returning to an already scanned root.
     pub fn configure(&self, root: PathBuf, interval: Duration) {
         let mut state = self.lock();
         state.interval = interval;
         if state.root != root {
+            if state.report.is_some()
+                || state.previous_sizes.is_some()
+                || state.first_sizes.is_some()
+            {
+                let old_root = state.root.clone();
+                state.cache.retain(|entry| entry.root != old_root);
+                if state.cache.len() >= MAX_CACHED_ROOTS {
+                    state.cache.pop_front();
+                }
+                let entry = CachedRoot {
+                    root: old_root,
+                    report: state.report.take(),
+                    last_finished: state.last_finished.take(),
+                    last_finished_unix: state.last_finished_unix.take(),
+                    previous_sizes: state.previous_sizes.take(),
+                    first_sizes: state.first_sizes.take(),
+                };
+                state.cache.push_back(entry);
+            }
+            if let Some(index) = state.cache.iter().position(|entry| entry.root == root) {
+                let cached = state.cache.remove(index).unwrap();
+                state.last_finished = cached.last_finished;
+                state.last_finished_unix = cached.last_finished_unix;
+                state.previous_sizes = cached.previous_sizes;
+                state.first_sizes = cached.first_sizes;
+                if let Some(report) = cached.report {
+                    let mut restored = (*report).clone();
+                    state.next_generation += 1;
+                    restored.generation = state.next_generation;
+                    state.report = Some(Arc::new(restored));
+                    state.rescan = false;
+                } else {
+                    state.report = None;
+                    state.rescan = true;
+                }
+            } else {
+                state.report = None;
+                state.last_finished = None;
+                state.last_finished_unix = None;
+                state.previous_sizes = None;
+                state.first_sizes = None;
+                state.rescan = true;
+            }
             state.root = root;
-            state.report = None;
             state.error = None;
-            state.rescan = true;
             self.shared.cancel.store(true, Ordering::Relaxed);
         }
         self.shared.wake.notify_all();
@@ -233,8 +292,6 @@ fn run(shared: Arc<Shared>, limits: Limits, prepare: fn() -> Result<()>) {
         ));
         return;
     }
-    let mut history: Option<History> = None;
-    let mut generation = 0u64;
     loop {
         let root = {
             let mut state = lock(&shared);
@@ -275,19 +332,16 @@ fn run(shared: Arc<Shared>, limits: Limits, prepare: fn() -> Result<()>) {
         );
         let mut state = lock(&shared);
         state.scanning = false;
-        state.last_finished = Some(Instant::now());
-        state.last_finished_unix = Some(unix_now());
         if shared.stop.load(Ordering::Relaxed) {
             return;
         }
         if state.root != root {
-            continue; // Reconfigured meanwhile; `rescan` is already set.
+            continue; // Reconfigured meanwhile; keep the new root's state intact.
         }
+        state.last_finished = Some(Instant::now());
+        state.last_finished_unix = Some(unix_now());
         match result {
             Ok(mut report) => {
-                if history.as_ref().is_none_or(|(path, _, _)| *path != root) {
-                    history = None;
-                }
                 // Missing or approximate sizes would show as shrinking and
                 // then growing again when a later scan is complete. Retention
                 // folding preserves exact totals and remains eligible; entry,
@@ -298,17 +352,17 @@ fn run(shared: Arc<Shared>, limits: Limits, prepare: fn() -> Result<()>) {
                 {
                     annotate(
                         &mut report,
-                        history.as_ref().map(|(_, previous, _)| previous),
-                        history.as_ref().map(|(_, _, first)| first),
+                        state.previous_sizes.as_ref(),
+                        state.first_sizes.as_ref(),
                     );
                     let sizes = path_sizes(&report);
-                    history = Some(match history.take() {
-                        Some((path, _, first)) => (path, sizes, first),
-                        None => (root.clone(), sizes.clone(), sizes),
-                    });
+                    if state.first_sizes.is_none() {
+                        state.first_sizes = Some(sizes.clone());
+                    }
+                    state.previous_sizes = Some(sizes);
                 }
-                generation += 1;
-                report.generation = generation;
+                state.next_generation += 1;
+                report.generation = state.next_generation;
                 report.privileged = shared.privileged;
                 state.report = Some(Arc::new(report));
                 state.error = None;

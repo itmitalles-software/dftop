@@ -80,5 +80,5 @@ jobs:
           from pathlib import Path
           html = (Path(os.environ["RUNNER_TEMP"]) / "dwtop-index.html").read_text()
           assert '<title>dwtop — your space, in view</title>' in html
-          assert 'assets/disktop-demo.mp4' in html
+          assert 'assets/dwtop-demo.mp4' in html
           PY

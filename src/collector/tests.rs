@@ -1,6 +1,6 @@
 use super::*;
 use crate::{
-    model::{DeviceKind, DeviceUsage, Filesystem, ScanState},
+    model::{DeviceUsage, Filesystem, ScanState},
     probe,
 };
 use std::time::Duration;
@@ -236,97 +236,6 @@ fn long_pseudo_files_are_cut_at_a_complete_line() {
     let short = read_pseudo_file(path.to_str().unwrap()).unwrap();
     assert!(!short.truncated && short.bytes == line.as_bytes());
     fs::remove_file(&path).unwrap();
-}
-
-#[test]
-fn older_helper_capacity_follows_partitions_of_every_holder() {
-    let root = std::env::temp_dir().join(format!("dwtop-helper-stacks-{}", std::process::id()));
-    let block = root.join("class/block");
-    for name in [
-        "sda", "sda1", "sdb", "sdb1", "md0", "md0p1", "dm-0", "dm-0p1",
-    ] {
-        fs::create_dir_all(block.join(name).join("holders")).unwrap();
-    }
-    for (below, above) in [("sda1", "md0"), ("sdb1", "md0"), ("md0p1", "dm-0")] {
-        fs::create_dir_all(block.join(below).join("holders").join(above)).unwrap();
-        fs::create_dir_all(block.join(above).join("slaves").join(below)).unwrap();
-    }
-    let mut snapshot = Snapshot {
-        devices: [
-            ("sda", DeviceKind::Hdd, None),
-            ("sda1", DeviceKind::Hdd, Some("sda")),
-            ("sdb", DeviceKind::Hdd, None),
-            ("sdb1", DeviceKind::Hdd, Some("sdb")),
-            ("md0", DeviceKind::Md, None),
-            ("md0p1", DeviceKind::Md, Some("md0")),
-            ("dm-0", DeviceKind::Dm, None),
-            ("dm-0p1", DeviceKind::Dm, Some("dm-0")),
-        ]
-        .into_iter()
-        .map(|(name, kind, parent)| Device {
-            name: name.into(),
-            kind,
-            partition: parent.is_some(),
-            parent: parent.map(str::to_owned),
-            ..Default::default()
-        })
-        .collect(),
-        filesystems: ["md0p1", "dm-0p1"]
-            .map(|name| Filesystem {
-                block_device: Some(name.into()),
-                total_bytes: Some(100),
-                used_bytes: Some(50),
-                available_bytes: Some(50),
-                ..Default::default()
-            })
-            .into(),
-        ..Default::default()
-    };
-    assert!(complete_storage(&Sysfs::at(&root), &mut snapshot));
-    for disk in snapshot
-        .devices
-        .iter()
-        .filter(|device| !device.partition && !device.kind.is_stacked())
-    {
-        let usage = disk.usage.as_ref().unwrap();
-        assert_eq!((usage.filesystems, usage.used_bytes), (2, 100));
-        assert_eq!(usage.accounting_keys, ["md0p1", "dm-0p1"]);
-    }
-    assert_eq!(snapshot.devices[4].backing_disks, ["sda", "sdb"]);
-    assert_eq!(snapshot.devices[6].backing_disks, ["sda", "sdb"]);
-    fs::remove_dir_all(root).unwrap();
-}
-
-#[test]
-fn older_helper_snapshots_get_fill_levels_and_backing_disks() {
-    let mut collector = Collector::new(false).unwrap();
-    let complete = collector.sample(&HomeRequest::default()).unwrap();
-    let sysfs = Sysfs::default();
-    let mut current = complete.clone();
-    assert!(!complete_storage(&sysfs, &mut current), "nothing to add");
-    // A reply from an older helper: the device fields did not exist.
-    let json = serde_json::to_value(&complete).unwrap();
-    let mut old = json.clone();
-    for device in old["devices"].as_array_mut().unwrap() {
-        let device = device.as_object_mut().unwrap();
-        device.remove("usage");
-        device.remove("backing_disks");
-    }
-    let mut snapshot: Snapshot = serde_json::from_value(old).unwrap();
-    if snapshot.devices.is_empty() {
-        return;
-    }
-    assert!(snapshot.devices.iter().all(|device| device.usage.is_none()));
-    assert!(complete_storage(&sysfs, &mut snapshot));
-    for (filled, expected) in snapshot.devices.iter().zip(&complete.devices) {
-        assert_eq!(filled.name, expected.name);
-        assert_eq!(filled.usage, expected.usage, "{}", filled.name);
-        assert_eq!(
-            filled.backing_disks, expected.backing_disks,
-            "{}",
-            filled.name
-        );
-    }
 }
 
 #[test]
