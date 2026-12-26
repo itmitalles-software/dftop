@@ -74,7 +74,7 @@ impl Pools {
         self.result = None;
         let (sender, receiver) = mpsc::channel();
         if std::thread::Builder::new()
-            .name("dwtop-zfs".into())
+            .name("dftop-zfs".into())
             .spawn(move || {
                 let _ = sender.send(discover());
             })

@@ -120,7 +120,7 @@ fn hidepid_options_and_thread_deltas() {
 
 #[test]
 fn running_helper_refreshes_hidepid_and_commands_and_fails_closed() {
-    let root = std::env::temp_dir().join(format!("dwtop-hidepid-refresh-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("dftop-hidepid-refresh-{}", std::process::id()));
     fs::create_dir_all(root.join("self")).unwrap();
     fs::create_dir_all(root.join("42")).unwrap();
     let metadata = root.join("self/mountinfo");
@@ -172,7 +172,7 @@ fn running_helper_refreshes_hidepid_and_commands_and_fails_closed() {
 
 #[test]
 fn escaped_process_commands_have_an_aggregate_serialized_budget() {
-    let root = std::env::temp_dir().join(format!("dwtop-process-budget-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("dftop-process-budget-{}", std::process::id()));
     fs::create_dir_all(&root).unwrap();
     for pid in 1..=850 {
         let path = root.join(pid.to_string());
@@ -213,7 +213,7 @@ fn reaped_children_are_not_charged_to_the_parent() {
     const MIB: u64 = 1024 * 1024;
     let file = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("target")
-        .join(format!("dwtop-child-io-{}", std::process::id()));
+        .join(format!("dftop-child-io-{}", std::process::id()));
     let script = format!(
         "sleep 0.5; dd if=/dev/zero of='{}' bs=1M count=8 conv=fsync status=none; sleep 10",
         file.display()
@@ -270,5 +270,5 @@ fn own_process_writes_are_measured_between_samples() {
     let (rows, _) = table.sample(false);
     let row = rows.iter().find(|row| row.pid == me).unwrap();
     assert!(row.read_rate.is_some() && row.write_rate.is_some());
-    assert!(row.command.contains("dwtop") || row.command.starts_with('['));
+    assert!(row.command.contains("dftop") || row.command.starts_with('['));
 }

@@ -50,7 +50,7 @@ impl ConfigFile {
             }
         };
         Ok(Self {
-            path: base.join("dwtop/config.json"),
+            path: base.join("dftop/config.json"),
         })
     }
 
@@ -287,7 +287,7 @@ impl<'a> TemporaryFile<'a> {
     fn create(directory: &'a File) -> Result<(File, Self)> {
         for _ in 0..100 {
             let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-            let name = CString::new(format!(".dwtop-{}-{sequence}.tmp", std::process::id()))?;
+            let name = CString::new(format!(".dftop-{}-{sequence}.tmp", std::process::id()))?;
             // SAFETY: name is a valid C string; O_EXCL reserves a new owned file.
             let descriptor = unsafe {
                 libc::openat(

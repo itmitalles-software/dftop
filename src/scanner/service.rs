@@ -140,7 +140,7 @@ impl HomeService {
         });
         let worker = Arc::clone(&shared);
         std::thread::Builder::new()
-            .name("dwtop-scan".into())
+            .name("dftop-scan".into())
             // Directory recursion is depth-bounded; leave generous room.
             .stack_size(16 * 1024 * 1024)
             .spawn(move || run(worker, limits, prepare))?;

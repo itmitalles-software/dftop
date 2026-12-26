@@ -22,11 +22,11 @@ import tempfile
 import termios
 import time
 
-HELPER = Path('/usr/local/libexec/dwtop-collector')
-RECEIPT = HELPER.with_name('.dwtop-collector.sha256')
-EXPORT = Path('/etc/exports.d/dwtop-kernel-test.exports')
-TABLE = 'dwtop_kernel_test'
-SECRET = 'dwtop-peer-private-command-line'
+HELPER = Path('/usr/local/libexec/dftop-collector')
+RECEIPT = HELPER.with_name('.dftop-collector.sha256')
+EXPORT = Path('/etc/exports.d/dftop-kernel-test.exports')
+TABLE = 'dftop_kernel_test'
+SECRET = 'dftop-peer-private-command-line'
 
 
 def run(*args, **kwargs):
@@ -207,11 +207,11 @@ def interactive(binary, account, root, helper, evidence):
 
 
 def nfs(binary, account, evidence):
-    base = Path(tempfile.mkdtemp(prefix='dwtop-kernel-', dir='/var/tmp'))
+    base = Path(tempfile.mkdtemp(prefix='dftop-kernel-', dir='/var/tmp'))
     base.chmod(0o755)
     source = base / 'export'
     source.mkdir()
-    target = Path(tempfile.mkdtemp(prefix='dwtop-nfs-', dir='/home'))
+    target = Path(tempfile.mkdtemp(prefix='dftop-nfs-', dir='/home'))
     target.chmod(0o755)
     (source / 'home').mkdir()
     (source / 'home' / 'payload').write_bytes(b'x' * 4096)
@@ -297,12 +297,12 @@ def main():
         parser.error('requires root, --isolated-vm and a disposable QEMU/KVM VM')
     assert not HELPER.exists() and not RECEIPT.exists(), 'refusing existing helper installation'
     assert not EXPORT.exists(), 'refusing existing export configuration'
-    assert not Path('/etc/dwtop/scan-roots').exists(), 'requires default helper scan policy'
+    assert not Path('/etc/dftop/scan-roots').exists(), 'requires default helper scan policy'
     assert os.readlink('/proc/self/ns/mnt') != os.readlink('/proc/1/ns/mnt'), (
         'run with unshare --mount --propagation private')
     if subprocess.run(['nft', 'list', 'table', 'inet', TABLE], capture_output=True).returncode == 0:
         raise AssertionError('refusing existing nft test table')
-    for name in ('dwtop-test-owner', 'dwtop-test-peer'):
+    for name in ('dftop-test-owner', 'dftop-test-peer'):
         try:
             pwd.getpwnam(name)
         except KeyError:
@@ -315,7 +315,7 @@ def main():
         run('cat', '/etc/os-release').stdout + run('mount').stdout)
     created = []
     try:
-        for name in ('dwtop-test-owner', 'dwtop-test-peer'):
+        for name in ('dftop-test-owner', 'dftop-test-peer'):
             run('useradd', '--no-create-home', '--user-group', name)
             created.append(name)
         account, peer = (pwd.getpwnam(name) for name in created)

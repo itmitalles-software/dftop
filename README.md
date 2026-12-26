@@ -1,6 +1,6 @@
 <p align="center">
-  <a href="https://disktop.wutz.io">
-    <img src="site/assets/readme-banner.svg" alt="dwtop — your disks, in view" width="100%">
+  <a href="https://dftop.wutz.io">
+    <img src="site/assets/readme-banner.svg" alt="dftop — your disks, in view" width="100%">
   </a>
 </p>
 
@@ -18,13 +18,13 @@
 </p>
 
 <p align="center">
-  <a href="https://disktop.wutz.io">Website</a> ·
+  <a href="https://dftop.wutz.io">Website</a> ·
   <a href="#install">Install</a> ·
   <a href="#keyboard">Keyboard</a> ·
-  <a href="https://github.com/itmitalles-software/dwtop">Source</a>
+  <a href="https://github.com/itmitalles-software/dftop">Source</a>
 </p>
 
-**dwtop** (Disk Watch) watches **used space across all your disks**.
+**dftop** (Disk Fill, formerly `dwtop`/`disktop`) watches **used space across all your disks**.
 The main view combines used/free capacity, fill-level history and a filesystem
 table. Open Home to find large directories and watch growth between scans.
 Disk throughput, utilization and process I/O live in a separate **I/O** view,
@@ -40,7 +40,7 @@ one-time helper setup adds directory sizes below administrator-approved roots
 interface itself never gains privileges.
 
 <p align="center">
-  <img src="site/assets/dwtop-demo.png" alt="dwtop terminal showing used space and fill-level history for every disk above the filesystem table" width="100%">
+  <img src="site/assets/dftop-demo.png" alt="dftop terminal showing used space and fill-level history for every disk above the filesystem table" width="100%">
   <br>
   <sub>Actual terminal output in explicit DEMO mode. Disks, rates and processes are synthetic.</sub>
 </p>
@@ -59,15 +59,15 @@ You need **Linux** and **Rust 1.88+**. The source is licensed under the
 [GNU GPL v3 or later](LICENSE).
 
 ```bash
-git clone https://github.com/itmitalles-software/dwtop.git
-cd dwtop
+git clone https://github.com/itmitalles-software/dftop.git
+cd dftop
 ./scripts/install.sh
 ./scripts/setup-helper.sh   # Optional, one-time administrator authentication.
-~/.local/bin/dwtop
+~/.local/bin/dftop
 ```
 
 The installer builds from source and installs the UI into `~/.local/bin` as your
-regular user. Add that directory to your `PATH`, then start with `dwtop`.
+regular user. Add that directory to your `PATH`, then start with `dftop`.
 
 <details>
 <summary><strong>Installation, updates, and permissions</strong></summary>
@@ -77,12 +77,12 @@ unchanged executable previously installed by that script; unrelated files,
 symlinks and modified executables are preserved.
 
 Without the helper, Linux only lets you read `/proc/PID/io` of your own
-processes and only scan directories you may read. dwtop shows exactly that and
+processes and only scan directories you may read. dftop shows exactly that and
 says how many processes are hidden; it never fills the gap with estimates.
 
 `scripts/setup-helper.sh [--allow-shared-group] [--allow-owner-change]` builds
 as your regular user and requests administrator authentication through `pkexec`
-(or `sudo`) only to install `/usr/local/libexec/dwtop-collector`, owned by
+(or `sudo`) only to install `/usr/local/libexec/dftop-collector`, owned by
 root, mode `0750`, executable by root and your primary group. **Members of that
 group can see all processes' storage I/O and the names and sizes of the
 directories below the allowed scan roots** (never file names or contents). Its
@@ -101,7 +101,7 @@ file capabilities are only `CAP_DAC_READ_SEARCH` and `CAP_SYS_PTRACE`.
   another user ran setup), setup refuses to move access unless
   `--allow-owner-change` is given.
 - **Scan roots:** the helper scans only directories at or below the absolute
-  paths listed one per line in `/etc/dwtop/scan-roots` (`#` comments allowed);
+  paths listed one per line in `/etc/dftop/scan-roots` (`#` comments allowed);
   when absent, `/home` is the default. The file and its directories must be
   root-owned and not writable by group or others, otherwise nothing is scanned
   with privileges. Policies must contain valid UTF-8 and at most 64 valid
@@ -112,7 +112,7 @@ file capabilities are only `CAP_DAC_READ_SEARCH` and `CAP_SYS_PTRACE`.
   ancestors; user-controlled aliases cannot enlarge the allowlist. A link such as `/home/alice/x ->
   /root` is refused. For any other path the interface scans without the helper,
   as if it were not installed, and says so. An administrator adds roots with,
-  for example, `echo /srv/home | sudo tee -a /etc/dwtop/scan-roots` (create
+  for example, `echo /srv/home | sudo tee -a /etc/dftop/scan-roots` (create
   the file with `/home` first to keep the default).
 - **hidepid:** if `/proc` is mounted with `hidepid`, the helper keeps that policy
   for other users' processes although `CAP_SYS_PTRACE` bypasses it. The policy
@@ -137,30 +137,30 @@ Process data has an aggregate serialized-size budget; omitted rows are reported
 separately from unreadable processes. Oversized combined replies retain the
 Home scan and mark any omitted process or capacity rows as truncated.
 
-Repeat the helper setup after updating dwtop. `--no-helper` bypasses an
+Repeat the helper setup after updating dftop. `--no-helper` bypasses an
 installed helper. An administrator revokes access by removing
-`/usr/local/libexec/dwtop-collector` and its receipt
-`/usr/local/libexec/.dwtop-collector.sha256`.
+`/usr/local/libexec/dftop-collector` and its receipt
+`/usr/local/libexec/.dftop-collector.sha256`.
 
 </details>
 
 ## Use
 
 ```bash
-dwtop                          # All disks; focus on the disk of /home.
-dwtop --device sda             # Focus a block device (also /dev/sda).
-dwtop --device all             # No focus: summary of physical whole disks.
-dwtop --view filesystems       # Default space overview; also home or io.
-dwtop --view io                # Disk throughput and process I/O.
-dwtop --home-path /srv/homes   # Tree for the home view (default /home).
-dwtop --interval 0.5 --history 120
-dwtop --view io --sort write    # Sort the secondary process I/O table.
-dwtop --all-devices            # Also show loop, ram and zram devices.
-dwtop --no-color               # Start in monochrome (also NO_COLOR=1).
-dwtop --once                   # Print one measured snapshot (all disks) and exit.
-dwtop --json                   # Machine-readable snapshot (stable, English).
-dwtop --json --scan-home       # Include a complete home scan.
-dwtop --demo                   # Clearly labeled synthetic UI preview.
+dftop                          # All disks; focus on the disk of /home.
+dftop --device sda             # Focus a block device (also /dev/sda).
+dftop --device all             # No focus: summary of physical whole disks.
+dftop --view filesystems       # Default space overview; also home or io.
+dftop --view io                # Disk throughput and process I/O.
+dftop --home-path /srv/homes   # Tree for the home view (default /home).
+dftop --interval 0.5 --history 120
+dftop --view io --sort write    # Sort the secondary process I/O table.
+dftop --all-devices            # Also show loop, ram and zram devices.
+dftop --no-color               # Start in monochrome (also NO_COLOR=1).
+dftop --once                   # Print one measured snapshot (all disks) and exit.
+dftop --json                   # Machine-readable snapshot (stable, English).
+dftop --json --scan-home       # Include a complete home scan.
+dftop --demo                   # Clearly labeled synthetic UI preview.
 ```
 
 The default refresh interval is **1 second** (`-d`, 0.1–60 s); history defaults
@@ -233,13 +233,13 @@ help, errors, `--once` and `--json` stay English.
 <summary><strong>Settings file and command-line overrides</strong></summary>
 
 Settings are saved atomically with private permissions to
-`$XDG_CONFIG_HOME/dwtop/config.json` or `~/.config/dwtop/config.json`.
+`$XDG_CONFIG_HOME/dftop/config.json` or `~/.config/dftop/config.json`.
 Command-line options and `NO_COLOR` apply to that run only; F12 keeps the saved
 values and adds only what you changed in Setup or with keys. Malformed settings
 produce a warning, defaults are used and the file is preserved; unknown keys are
 kept; settings files from older versions get defaults for newer options. A
 saved device that no longer exists falls back to automatic selection for that
-run. As root, dwtop refuses to save into another user's settings
+run. As root, dftop refuses to save into another user's settings
 directory.
 
 </details>
@@ -360,8 +360,8 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 cargo build --release --locked
 shellcheck scripts/*.sh
-python3 tests/terminal.py target/release/dwtop
-python3 tests/setup.py target/release/dwtop
+python3 tests/terminal.py target/release/dftop
+python3 tests/setup.py target/release/dftop
 ```
 
 <details>
@@ -371,17 +371,17 @@ These run as root inside a disposable container with a read-only repository
 mount and no network:
 
 ```bash
-docker build -t dwtop-test tests
-docker run --rm --network none -v "$PWD:/work:ro" dwtop-test \
-  python3 tests/live_io.py --isolated target/release/dwtop
+docker build -t dftop-test tests
+docker run --rm --network none -v "$PWD:/work:ro" dftop-test \
+  python3 tests/live_io.py --isolated target/release/dftop
 docker run --rm --network none --cap-add DAC_READ_SEARCH --cap-add SYS_PTRACE \
-  -v "$PWD:/work:ro" dwtop-test python3 tests/helper.py --isolated \
-  target/release/dwtop target/release/dwtop-collector
+  -v "$PWD:/work:ro" dftop-test python3 tests/helper.py --isolated \
+  target/release/dftop target/release/dftop-collector
 ```
 
 `tests/live_io.py` has separate unprivileged writer and reader processes write
 and fsync a file on the container's disk-backed layer and read it back after
-dropping its cached pages; dwtop must attribute the bytes to the right PIDs
+dropping its cached pages; dftop must attribute the bytes to the right PIDs
 and the physical disks must show the writes. `tests/helper.py` checks the
 installer, per-thread capabilities, the cleared helper environment, root
 processes visible only through the helper, a private home directory scanned
@@ -401,7 +401,7 @@ were exercised on Ubuntu 24.04/KVM; they are not run in ordinary CI containers.
 
 See [AGENTS.md](AGENTS.md) for repository-specific contributor instructions.
 
-The [project website](https://disktop.wutz.io) is a dependency-free static site in
+The [project website](https://dftop.wutz.io) is a dependency-free static site in
 [`site/`](site/), published by the [Pages workflow](.github/workflows/pages.yml).
 Its terminal images and recording use explicit DEMO mode with synthetic data.
 
@@ -409,10 +409,10 @@ Its terminal images and recording use explicit DEMO mode with synthetic data.
 
 Copyright (C) 2026 itmitalles
 
-dwtop is free software: you can redistribute it and/or modify it under the
+dftop is free software: you can redistribute it and/or modify it under the
 terms of the GNU General Public License as published by the Free Software
 Foundation, either version 3 of the License, or (at your option) any later
-version (SPDX: `GPL-3.0-or-later`). dwtop is distributed in the hope that it
+version (SPDX: `GPL-3.0-or-later`). dftop is distributed in the hope that it
 will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See [LICENSE](LICENSE) for
 the full license text.

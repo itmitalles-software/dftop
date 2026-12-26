@@ -1,5 +1,20 @@
 # Verified state
 
+## Rename to dftop (local branch `rename/dftop`, 2026-12-26)
+
+- Pre-existing 2026-10-17 post-refactoring WIP was preserved intact as commit
+  `d9a1508` on `rename/dftop` (`main` stays untouched at `eebb697`).
+- Renamed package, binaries (`dftop`, `dftop-collector`), helper path
+  (`/usr/local/libexec/dftop-collector`), config/policy paths
+  (`~/.config/dftop/config.json`, `/etc/dftop/scan-roots`), thread names,
+  tests, scripts, workflows, site assets (`dftop-*`, `social-card.png`), and
+  custom domain (`dftop.wutz.io`) from `dwtop` (formerly `disktop`).
+- Pending external cutover (not executed yet): merge/push to `main`, GitHub
+  repository rename (`itmitalles-software/dftop`), local checkout directory
+  rename, Cloudflare DNS (`dftop.wutz.io` + `disktop.wutz.io` 301 redirect),
+  host binary/helper reinstall, and optional re-capture of terminal PNG/MP4
+  demo media.
+
 ## Post-refactoring quality, usability & simplification pass (2026-10-17)
 
 - Added table sorting (`F6` / `s`) to `Space` (`Mount`, `UsePercent`, `Used`,

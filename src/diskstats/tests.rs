@@ -144,7 +144,7 @@ fn aggregate_counts_only_physical_whole_disks() {
 
 #[test]
 fn sysfs_facts_partitions_and_stacks_from_a_fake_tree() {
-    let root = std::env::temp_dir().join(format!("dwtop-sysfs-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("dftop-sysfs-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     let disk = root.join("devices/pci/nvme/nvme0n1");
     let part = disk.join("nvme0n1p2");
@@ -277,7 +277,7 @@ fn time_fields_wrap_at_32_bits_without_dropping_throughput() {
 
 #[test]
 fn partitions_of_md_arrays_reach_the_disks_and_btrfs_members_are_listed() {
-    let root = std::env::temp_dir().join(format!("dwtop-sysfs-md-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("dftop-sysfs-md-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     let block = root.join("class/block");
     let md = root.join("devices/virtual/block/md0");
@@ -405,7 +405,7 @@ fn partitions_of_md_arrays_reach_the_disks_and_btrfs_members_are_listed() {
 
 #[test]
 fn descendant_traversal_bounds_cycles_and_uses_shortest_shared_paths() {
-    let sysfs = Sysfs::at(Path::new("/nonexistent-dwtop-sysfs"));
+    let sysfs = Sysfs::at(Path::new("/nonexistent-dftop-sysfs"));
     let mut partitions = HashMap::from([
         ("root", vec!["shortcut".to_owned()]),
         ("shortcut", vec!["shared".to_owned()]),
@@ -442,7 +442,7 @@ fn descendant_traversal_bounds_cycles_and_uses_shortest_shared_paths() {
 
 #[test]
 fn backing_traversal_visits_shared_graph_once_and_bounds_cycles() {
-    let root = std::env::temp_dir().join(format!("dwtop-backing-dag-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("dftop-backing-dag-{}", std::process::id()));
     // Eight reconvergent levels used to expand to 6^8 recursive visits.
     for level in 0..8 {
         for branch in 0..6 {

@@ -39,7 +39,7 @@ impl TempTree {
     fn new(label: &str) -> Self {
         static SEQUENCE: AtomicU64 = AtomicU64::new(0);
         let path = std::env::temp_dir().join(format!(
-            "dwtop-scan-{label}-{}-{}",
+            "dftop-scan-{label}-{}-{}",
             std::process::id(),
             SEQUENCE.fetch_add(1, Ordering::Relaxed)
         ));
@@ -572,7 +572,7 @@ fn hardlink_limit_is_reported_and_other_filesystems_are_skipped() {
     }
     assert!(
         scan(
-            Path::new("/nonexistent-dwtop"),
+            Path::new("/nonexistent-dftop"),
             &Limits::default(),
             &AtomicBool::new(false),
             &AtomicU64::new(0)
@@ -634,7 +634,7 @@ fn scan_roots_default_to_home_and_unsafe_files_allow_nothing() {
     // / is trusted even when tests run as an ordinary user. /tmp and the
     // user-owned fixture are deliberately not trusted policy ancestors.
     let missing = PathBuf::from(format!(
-        "/nonexistent-dwtop-policy-{}-{}",
+        "/nonexistent-dftop-policy-{}-{}",
         std::process::id(),
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -700,14 +700,14 @@ fn user_replaceable_scan_roots_never_authorize_startup_aliases() {
 fn policy_never_uses_defaults_below_unsafe_ancestors() {
     let tree = TempTree::new("policy-ancestors");
     let missing = PathBuf::from(format!(
-        "/nonexistent-dwtop-ancestors-{}-{}",
+        "/nonexistent-dftop-ancestors-{}-{}",
         std::process::id(),
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos()
     ));
-    let current = missing.join("dwtop/scan-roots");
+    let current = missing.join("dftop/scan-roots");
     let (policy, problem) = load_scan_roots(&current);
     assert!(problem.is_none());
     assert!(policy.allows(Path::new("/home/alice")));
@@ -721,7 +721,7 @@ fn policy_never_uses_defaults_below_unsafe_ancestors() {
 
     // /proc/self is a root-owned symlink under trusted /proc. Looking only
     // at the missing leaf would miss it and incorrectly enable /home.
-    let symlink_parent = Path::new("/proc/self/nonexistent-dwtop-policy/scan-roots");
+    let symlink_parent = Path::new("/proc/self/nonexistent-dftop-policy/scan-roots");
     let (policy, problem) = load_scan_roots(symlink_parent);
     assert_eq!(policy, RootPolicy::Allowed(Vec::new()));
     assert!(problem.unwrap().contains("/proc/self"));
@@ -835,7 +835,7 @@ fn malformed_policy_rejects_the_entire_allowlist() {
 #[test]
 fn disappearing_selected_policy_never_enables_defaults() {
     let path = PathBuf::from(format!(
-        "/dwtop-policy-missing-{}/scan-roots",
+        "/dftop-policy-missing-{}/scan-roots",
         std::process::id()
     ));
     let (policy, error) = load_scan_roots_inner(&path, false);
@@ -1080,7 +1080,7 @@ fn service_scans_reports_growth_and_follows_reconfiguration() {
     assert!(grow.growth_start.unwrap() > grow.growth_previous.unwrap());
 
     service.configure(
-        PathBuf::from("/nonexistent-dwtop"),
+        PathBuf::from("/nonexistent-dftop"),
         Duration::from_secs(3600),
     );
     let deadline = Instant::now() + Duration::from_secs(10);
@@ -1096,6 +1096,6 @@ fn service_scans_reports_growth_and_follows_reconfiguration() {
             .status()
             .error
             .unwrap()
-            .contains("nonexistent-dwtop")
+            .contains("nonexistent-dftop")
     );
 }

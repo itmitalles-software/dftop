@@ -1,12 +1,12 @@
 [package]
-name = "dwtop"
+name = "dftop"
 version = "0.1.0"
 edition = "2024"
-default-run = "dwtop"
+default-run = "dftop"
 rust-version = "1.88"
 description = "A Linux storage-space monitor with used-space history, directory growth and a separate I/O view"
 license = "GPL-3.0-or-later"
-repository = "https://github.com/itmitalles-software/dwtop"
+repository = "https://github.com/itmitalles-software/dftop"
 
 [dependencies]
 anyhow = "1.0"
@@ -20,12 +20,12 @@ signal-hook = "0.3"
 unicode-width = "0.2"
 
 [[bin]]
-name = "dwtop"
+name = "dftop"
 path = "src/main.rs"
 
 [[bin]]
-name = "dwtop-collector"
-path = "src/bin/dwtop-collector.rs"
+name = "dftop-collector"
+path = "src/bin/dftop-collector.rs"
 
 [profile.release]
 lto = "thin"

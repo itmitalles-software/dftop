@@ -4,10 +4,10 @@ use super::source::{Source, direct_collector};
 use anyhow::{Context, Result};
 use crossterm::event;
 use crossterm::event::{Event, KeyEventKind};
-use dwtop::config::{ConfigFile, RootWithForeignSettings};
-use dwtop::shutdown::SignalGuard;
-use dwtop::ui;
-use dwtop::ui::{Action, App};
+use dftop::config::{ConfigFile, RootWithForeignSettings};
+use dftop::shutdown::SignalGuard;
+use dftop::ui;
+use dftop::ui::{Action, App};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -59,7 +59,7 @@ pub(super) fn spawn_hangup_watchdog(shutdown: &SignalGuard) -> Arc<AtomicBool> {
     let done = Arc::clone(&finished);
     let requested = shutdown.flag();
     let spawned = std::thread::Builder::new()
-        .name("dwtop-hangup".into())
+        .name("dftop-hangup".into())
         .spawn(move || {
             while !done.load(Ordering::Relaxed) {
                 let mut descriptor = libc::pollfd {

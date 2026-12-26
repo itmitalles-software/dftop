@@ -4,12 +4,12 @@ use super::cli::Args;
 use super::source::{Source, direct_collector};
 use super::terminal::wait;
 use anyhow::{Result, bail};
-use dwtop::config::View;
-use dwtop::i18n::Lang;
-use dwtop::model::{HomeReport, ScanState, Snapshot};
-use dwtop::shutdown::SignalGuard;
-use dwtop::text::{format_bytes, format_count, format_rate, pad, truncate};
-use dwtop::ui::App;
+use dftop::config::View;
+use dftop::i18n::Lang;
+use dftop::model::{HomeReport, ScanState, Snapshot};
+use dftop::shutdown::SignalGuard;
+use dftop::text::{format_bytes, format_count, format_rate, pad, truncate};
+use dftop::ui::App;
 use std::io;
 use std::io::Write;
 use std::time::Duration;
@@ -93,7 +93,7 @@ pub(super) fn sample_once(
     }
 }
 
-/// A reader that exits early, as in `dwtop --json | head`, is not an error.
+/// A reader that exits early, as in `dftop --json | head`, is not an error.
 pub(super) fn ignore_closed_output(result: io::Result<()>) -> io::Result<()> {
     match result {
         Err(error) if error.kind() == io::ErrorKind::BrokenPipe => Ok(()),
@@ -130,7 +130,7 @@ pub(super) fn print_snapshot(
     };
     writeln!(
         out,
-        "dwtop{}  {title}",
+        "dftop{}  {title}",
         if snapshot.demo { " DEMO" } else { "" }
     )?;
     if !snapshot.truncated.is_empty() {
@@ -148,8 +148,8 @@ pub(super) fn print_snapshot(
             writeln!(
                 out,
                 "WARNING ZFS pool {}: {}",
-                dwtop::text::sanitize(&pool.name),
-                dwtop::text::sanitize(error)
+                dftop::text::sanitize(&pool.name),
+                dftop::text::sanitize(error)
             )?;
         }
     }

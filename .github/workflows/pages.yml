@@ -36,7 +36,7 @@ jobs:
       - name: Validate entrypoint and domain
         run: |
           test -s site/index.html
-          test "$(cat site/CNAME)" = "disktop.wutz.io"
+          test "$(cat site/CNAME)" = "dftop.wutz.io"
       - name: Check local site and README references
         run: python3 .github/check-site.py .
       - name: Stage publishable files
@@ -74,11 +74,11 @@ jobs:
           curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
             --retry 6 --retry-all-errors --retry-delay 10 --retry-max-time 180 \
             --connect-timeout 10 --max-time 25 \
-            https://disktop.wutz.io/ -o "$RUNNER_TEMP/dwtop-index.html"
+            https://dftop.wutz.io/ -o "$RUNNER_TEMP/dftop-index.html"
           python3 - <<'PY'
           import os
           from pathlib import Path
-          html = (Path(os.environ["RUNNER_TEMP"]) / "dwtop-index.html").read_text()
-          assert '<title>dwtop — your space, in view</title>' in html
-          assert 'assets/dwtop-demo.mp4' in html
+          html = (Path(os.environ["RUNNER_TEMP"]) / "dftop-index.html").read_text()
+          assert '<title>dftop — your space, in view</title>' in html
+          assert 'assets/dftop-demo.mp4' in html
           PY

@@ -34,7 +34,7 @@ pub const MAX_ROOT_BYTES: usize = 4096;
 pub const MAX_NAME_CHARS: usize = 256;
 /// Root-owned list of the trees the helper may scan, one absolute path per
 /// line; `#` starts a comment. Without the file only /home is allowed.
-pub const SCAN_ROOTS_PATH: &str = "/etc/dwtop/scan-roots";
+pub const SCAN_ROOTS_PATH: &str = "/etc/dftop/scan-roots";
 pub const DEFAULT_SCAN_ROOTS: &[&str] = &["/home"];
 const MAX_SCAN_ROOTS: usize = 64;
 const MAX_POLICY_BYTES: usize = 64 * 1024;

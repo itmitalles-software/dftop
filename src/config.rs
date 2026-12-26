@@ -352,7 +352,7 @@ impl Settings {
     pub fn validate(&self) -> Result<()> {
         if self.version != VERSION {
             bail!(
-                "unsupported settings version {}; this dwtop supports version {VERSION}",
+                "unsupported settings version {}; this dftop supports version {VERSION}",
                 self.version
             );
         }
@@ -387,15 +387,15 @@ pub struct Loaded {
 }
 
 /// Saving or loading as root in another user's settings directory, typically
-/// after `sudo -E dwtop`, would create root-owned files there.
+/// after `sudo -E dftop`, would create root-owned files there.
 #[derive(Debug)]
 pub struct RootWithForeignSettings;
 
 impl std::fmt::Display for RootWithForeignSettings {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.write_str(
-            "dwtop runs as root, but the settings directory belongs to another user \
-             (for example after sudo -E); start dwtop without sudo to change preferences",
+            "dftop runs as root, but the settings directory belongs to another user \
+             (for example after sudo -E); start dftop without sudo to change preferences",
         )
     }
 }

@@ -283,8 +283,8 @@ fn resolver_uses_the_lexical_path_until_resolution_answers() {
     }
     let mut real = Resolver::default();
     assert_eq!(
-        real.resolve(Path::new("/nonexistent-dwtop/x")),
-        Path::new("/nonexistent-dwtop/x")
+        real.resolve(Path::new("/nonexistent-dftop/x")),
+        Path::new("/nonexistent-dftop/x")
     );
     assert_eq!(
         resolve_with_timeout(Path::new("/"), Duration::from_secs(2)),
@@ -294,7 +294,7 @@ fn resolver_uses_the_lexical_path_until_resolution_answers() {
 
 #[test]
 fn missing_mount_metadata_is_unknown_not_a_confirmed_file() {
-    let missing = std::env::temp_dir().join(format!("dwtop-missing-mount-{}", std::process::id()));
+    let missing = std::env::temp_dir().join(format!("dftop-missing-mount-{}", std::process::id()));
     assert!(!missing.exists());
     assert_eq!(
         probe_mount(&missing),
@@ -366,7 +366,7 @@ fn resolver_bounds_workers_across_changes_and_recovers_late_answers() {
 
 #[test]
 fn resolver_refreshes_retargeted_symlinks_and_initially_missing_paths() {
-    let root = std::env::temp_dir().join(format!("dwtop-resolver-refresh-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("dftop-resolver-refresh-{}", std::process::id()));
     fs::create_dir_all(root.join("a")).unwrap();
     fs::create_dir_all(root.join("b")).unwrap();
     let link = root.join("link");
@@ -485,7 +485,7 @@ fn inaccessible_parent_does_not_turn_a_directory_mount_into_a_file() {
     if unsafe { libc::geteuid() } == 0 {
         return;
     }
-    let root = std::env::temp_dir().join(format!("dwtop-probe-permissions-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("dftop-probe-permissions-{}", std::process::id()));
     fs::create_dir_all(root.join("mount")).unwrap();
     struct Fixture(PathBuf);
     impl Drop for Fixture {

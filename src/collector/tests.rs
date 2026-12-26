@@ -224,7 +224,7 @@ fn rows_for_usage(list: &[Mount], devices: &[Device], prober: &mut MountProber) 
 
 #[test]
 fn long_pseudo_files_are_cut_at_a_complete_line() {
-    let path = std::env::temp_dir().join(format!("dwtop-pseudo-{}", std::process::id()));
+    let path = std::env::temp_dir().join(format!("dftop-pseudo-{}", std::process::id()));
     let line = "8 0 sda 1 2 3 4 5 6 7 8 9 10 11\n";
     let count = MAX_PSEUDO_FILE / line.len() + 10;
     fs::write(&path, line.repeat(count)).unwrap();
@@ -240,7 +240,7 @@ fn long_pseudo_files_are_cut_at_a_complete_line() {
 
 #[test]
 fn requested_scan_delivers_a_tree_once_per_generation() {
-    let root = std::env::temp_dir().join(format!("dwtop-collector-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("dftop-collector-{}", std::process::id()));
     fs::create_dir_all(root.join("a")).unwrap();
     fs::write(root.join("a/file"), vec![1u8; 8192]).unwrap();
     let mut collector = Collector::new(false).unwrap();

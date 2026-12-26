@@ -5,11 +5,11 @@ use super::terminal::refresh;
 use anyhow::bail;
 use clap::Parser;
 use crossterm::event::KeyCode;
-use dwtop::config::{Settings, SortKey, View};
-use dwtop::demo;
-use dwtop::model::Snapshot;
-use dwtop::shutdown::SignalGuard;
-use dwtop::ui::App;
+use dftop::config::{Settings, SortKey, View};
+use dftop::demo;
+use dftop::model::Snapshot;
+use dftop::shutdown::SignalGuard;
+use dftop::ui::App;
 use std::io;
 use std::time::Instant;
 
@@ -73,7 +73,7 @@ fn command_line_overrides_and_no_color_are_runtime_only() {
         ..Settings::default()
     };
     let args = Args::parse_from([
-        "dwtop",
+        "dftop",
         "--interval",
         "0.1",
         "--history",
@@ -129,7 +129,7 @@ fn closed_output_pipes_are_a_clean_exit_and_once_output_is_labeled() {
     let mut output = Vec::new();
     print_snapshot(&mut output, &app, &snapshot).unwrap();
     let text = String::from_utf8(output).unwrap();
-    assert!(text.starts_with("dwtop DEMO  nvme0n1 (NVMe"), "{text}");
+    assert!(text.starts_with("dftop DEMO  nvme0n1 (NVMe"), "{text}");
     assert!(text.contains("*/home"), "{text}");
     assert!(
         !text.contains("READ/s") && !text.contains("IOPS") && !text.contains("COMMAND"),
@@ -168,7 +168,7 @@ fn closed_output_pipes_are_a_clean_exit_and_once_output_is_labeled() {
 
 #[test]
 fn once_reports_unavailable_zfs_once_per_pool() {
-    let pool = dwtop::model::ZfsPool {
+    let pool = dftop::model::ZfsPool {
         name: "tank".into(),
         error: Some("ZFS pool discovery pending".into()),
         ..Default::default()
@@ -176,7 +176,7 @@ fn once_reports_unavailable_zfs_once_per_pool() {
     let snapshot = Snapshot {
         filesystems: ["tank", "tank/home"]
             .into_iter()
-            .map(|source| dwtop::model::Filesystem {
+            .map(|source| dftop::model::Filesystem {
                 source: source.into(),
                 fs_type: "zfs".into(),
                 zfs: Some(pool.clone()),

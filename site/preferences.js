@@ -4,8 +4,8 @@
   var theme = null;
   var lang = null;
   try {
-    theme = localStorage.getItem('dwtop-theme');
-    lang = localStorage.getItem('dwtop-lang');
+    theme = localStorage.getItem('dftop-theme');
+    lang = localStorage.getItem('dftop-lang');
   } catch (error) {
     // Storage can be unavailable (private mode, blocked site data); fall back to system preferences.
   }

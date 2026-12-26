@@ -223,7 +223,7 @@ impl MountProber {
             pending: HashMap::new(),
             sender,
             receiver,
-            pool: WorkerPool::new("dwtop-probe", MAX_HUNG, MAX_CONCURRENT),
+            pool: WorkerPool::new("dftop-probe", MAX_HUNG, MAX_CONCURRENT),
             next_start: 0,
         }
     }
@@ -405,7 +405,7 @@ fn run_with_timeout_in_pool<T: Send + 'static>(
     let slot = WorkerSlot(workers);
     let (sender, receiver) = mpsc::channel();
     std::thread::Builder::new()
-        .name("dwtop-resolve".into())
+        .name("dftop-resolve".into())
         .stack_size(256 * 1024)
         .spawn(move || {
             let _slot = slot;
@@ -462,7 +462,7 @@ impl Resolver {
             pending: HashMap::new(),
             sender,
             receiver,
-            pool: WorkerPool::new("dwtop-resolve", MAX_RESOLVERS, 2),
+            pool: WorkerPool::new("dftop-resolve", MAX_RESOLVERS, 2),
         }
     }
 

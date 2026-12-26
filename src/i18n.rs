@@ -97,8 +97,8 @@ impl Lang {
 
     pub fn root_with_foreign_settings(self) -> String {
         self.pick(
-            "Save refused: dwtop runs as root with another user's settings; start without sudo",
-            "Nicht gespeichert: dwtop läuft als root mit fremden Einstellungen; ohne sudo starten",
+            "Save refused: dftop runs as root with another user's settings; start without sudo",
+            "Nicht gespeichert: dftop läuft als root mit fremden Einstellungen; ohne sudo starten",
         )
         .into()
     }

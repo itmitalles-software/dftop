@@ -18,7 +18,7 @@ use crate::{
     scanner,
 };
 
-pub const HELPER_PATH: &str = "/usr/local/libexec/dwtop-collector";
+pub const HELPER_PATH: &str = "/usr/local/libexec/dftop-collector";
 pub const PROTOCOL_VERSION: u32 = 1;
 /// Every valid UTF-8 home path fits, including worst-case JSON escaping of
 /// quotes/backslashes, maximum integer fields and the newline terminator.
@@ -48,7 +48,7 @@ impl std::fmt::Display for HelperError {
             Self::Interrupted => "helper interrupted",
             Self::ResponseTooLarge => "helper response exceeds limit",
             Self::ProtocolMismatch => {
-                "helper protocol mismatch; rerun scripts/setup-helper.sh after updating dwtop"
+                "helper protocol mismatch; rerun scripts/setup-helper.sh after updating dftop"
             }
         })
     }

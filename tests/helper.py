@@ -5,7 +5,7 @@ Run only in an isolated container/runner as root, with DAC_READ_SEARCH,
 SYS_PTRACE and SETFCAP in its capability bounding set. This test installs at
 the real helper path and refuses to replace a pre-existing installation:
 
-  python3 tests/helper.py --isolated target/release/dwtop target/release/dwtop-collector
+  python3 tests/helper.py --isolated target/release/dftop target/release/dftop-collector
 
 The UI itself runs as nobody with no supplementary groups or capabilities.
 Every process, directory and installed file is test-owned.
@@ -31,13 +31,13 @@ import time
 from unittest.mock import patch
 
 
-HELPER = Path("/usr/local/libexec/dwtop-collector")
-RECEIPT = HELPER.with_name(".dwtop-collector.sha256")
+HELPER = Path("/usr/local/libexec/dftop-collector")
+RECEIPT = HELPER.with_name(".dftop-collector.sha256")
 READ_CAPS = (1 << 2) | (1 << 19)
 SCAN_CAPS = 1 << 2
 FILE_CAPS = "cap_dac_read_search,cap_sys_ptrace=ep"
-HOME = Path("/srv/dwtop-home")
-SCAN_ROOTS = Path("/etc/dwtop/scan-roots")
+HOME = Path("/srv/dftop-home")
+SCAN_ROOTS = Path("/etc/dftop/scan-roots")
 SECRET_NAME = "secret-file-name-never-reported"
 MIB = 1024 * 1024
 
@@ -89,7 +89,7 @@ def run_json(binary, account, *arguments, timeout=20):
         check=False,
         **unprivileged(account),
     )
-    assert result.returncode == 0, f"dwtop {arguments} failed: {result.stderr}"
+    assert result.returncode == 0, f"dftop {arguments} failed: {result.stderr}"
     return json.loads(result.stdout), result.stdout, result.stderr
 
 
@@ -115,7 +115,7 @@ def check_threads(binary, account):
             stdin=slave,
             stdout=slave,
             stderr=slave,
-            env={**os.environ, "TERM": "xterm-256color", "LC_ALL": "C.UTF-8", "DWTOP_INJECTED": "1"},
+            env={**os.environ, "TERM": "xterm-256color", "LC_ALL": "C.UTF-8", "DFTOP_INJECTED": "1"},
             start_new_session=True,
             **unprivileged(account),
         )
@@ -125,7 +125,7 @@ def check_threads(binary, account):
         def scanner_started():
             tasks = list(Path(f"/proc/{helper_pid}/task").iterdir())
             names = {task.name: (task / "comm").read_text().strip() for task in tasks}
-            return names if "dwtop-scan" in names.values() else None
+            return names if "dftop-scan" in names.values() else None
 
         names = wait_until(scanner_started, "home scanner thread")
         ui = status(monitor.pid)
@@ -134,7 +134,7 @@ def check_threads(binary, account):
             assert int(ui[field], 16) == 0, f"UI retained {field}: {ui[field]}"
         for tid, comm in names.items():
             state = status(helper_pid, tid)
-            expected = SCAN_CAPS if comm == "dwtop-scan" else READ_CAPS
+            expected = SCAN_CAPS if comm == "dftop-scan" else READ_CAPS
             assert all(int(value) == account.pw_uid for value in state["Uid"].split()), "Helper changed UID"
             assert int(state["CapEff"], 16) == expected, f"{comm}: CapEff {state['CapEff']}"
             assert int(state["CapPrm"], 16) == expected, f"{comm}: CapPrm {state['CapPrm']}"
@@ -244,7 +244,7 @@ def check_scan_roots(binary, account):
     an allowed root cannot widen the helper's reach."""
     escape = HOME / "bob" / "escape-to-root"
     escape.symlink_to("/root")
-    Path("/root/dwtop-test-private").mkdir(exist_ok=True)
+    Path("/root/dftop-test-private").mkdir(exist_ok=True)
     try:
         # Allowed below the listed root: privileged.
         code, snapshot, errors = run_scan(binary, account, HOME / "bob")
@@ -258,7 +258,7 @@ def check_scan_roots(binary, account):
         assert home["helper_refused"] and not home["privileged"], home
         code, snapshot, errors = run_scan(binary, account, "/root")
         assert code != 0 and "Permission denied" in errors, (code, errors)
-        assert "dwtop-test-private" not in errors
+        assert "dftop-test-private" not in errors
         # A symlink below an allowed root is not followed by the helper.
         code, snapshot, errors = run_scan(binary, account, escape)
         assert code != 0 and "Permission denied" in errors, (code, errors)
@@ -275,7 +275,7 @@ def check_scan_roots(binary, account):
             assert code == 0 and snapshot["home"]["helper_refused"], snapshot["home"]
     finally:
         escape.unlink()
-        Path("/root/dwtop-test-private").rmdir()
+        Path("/root/dftop-test-private").rmdir()
         write_scan_roots(f"# test root\n{HOME}\n")
     print("PASS scan roots: helper scans only allowlisted roots (default /home); /root, a symlink "
           "escape and an unsafe allowlist fall back to unprivileged scans")
@@ -311,14 +311,14 @@ def check_policy_validation(binary, account):
         expect("/home", False)
         expect(HOME, False)
         SCAN_ROOTS.unlink()
-        SCAN_ROOTS.symlink_to("/nonexistent-dwtop-policy")
+        SCAN_ROOTS.symlink_to("/nonexistent-dftop-policy")
         expect("/home", False)
         expect(HOME, False)
         SCAN_ROOTS.unlink()
 
         # A missing leaf beneath a dangling parent symlink is unsafe, not absent.
         SCAN_ROOTS.parent.rmdir()
-        SCAN_ROOTS.parent.symlink_to("/nonexistent-dwtop-policy")
+        SCAN_ROOTS.parent.symlink_to("/nonexistent-dftop-policy")
         expect("/home", False)
         expect(HOME, False)
         SCAN_ROOTS.parent.unlink()
@@ -399,8 +399,8 @@ class HelperSession:
 
 def check_policy_aliases(account):
     """A user-replaceable configured root cannot authorize an outside alias."""
-    parent = Path("/srv/dwtop-user-policy")
-    system_alias = Path("/srv/dwtop-system-policy-alias")
+    parent = Path("/srv/dftop-user-policy")
+    system_alias = Path("/srv/dftop-system-policy-alias")
     assert not parent.exists() and not os.path.lexists(system_alias)
     parent.mkdir()
     os.chown(parent, account.pw_uid, account.pw_gid)
@@ -474,7 +474,7 @@ def check_protocol(account):
     result = subprocess.run(
         [str(HELPER)], capture_output=True, timeout=5, check=False, **unprivileged(account)
     )
-    assert result.returncode != 0 and b"launched by dwtop" in result.stdout
+    assert result.returncode != 0 and b"launched by dftop" in result.stdout
     # An accepted maximum path with quotes doubles under JSON escaping. Both
     # it and a later ordinary request must work on the same connection.
     parts = []
@@ -613,24 +613,24 @@ def check_abrupt_exit(binary, account):
         assert libc.prctl(36, previous_subreaper.value, 0, 0, 0) == 0
 
 
-INSTALLER_USERS = ("dwtop-solo", "dwtop-peer", "dwtop-member")
+INSTALLER_USERS = ("dftop-solo", "dftop-peer", "dftop-member")
 
 
 def add_installer_accounts():
-    """dwtop-solo has a user-private primary group; the other two accounts
+    """dftop-solo has a user-private primary group; the other two accounts
     are added to that group later to make it shared."""
     remove_installer_accounts()
-    subprocess.run(["groupadd", "dwtop-solo"], check=True)
+    subprocess.run(["groupadd", "dftop-solo"], check=True)
     for name in INSTALLER_USERS:
         subprocess.run(["useradd", "--no-create-home", "--shell", "/usr/sbin/nologin",
-                        "--gid", "dwtop-solo" if name == "dwtop-solo" else "nogroup", name], check=True)
-    return pwd.getpwnam("dwtop-solo")
+                        "--gid", "dftop-solo" if name == "dftop-solo" else "nogroup", name], check=True)
+    return pwd.getpwnam("dftop-solo")
 
 
 def remove_installer_accounts():
     for name in INSTALLER_USERS:
         subprocess.run(["userdel", name], check=False, capture_output=True)
-    subprocess.run(["groupdel", "dwtop-solo"], check=False, capture_output=True)
+    subprocess.run(["groupdel", "dftop-solo"], check=False, capture_output=True)
 
 
 def check_installer(script, build, account):
@@ -708,8 +708,8 @@ def check_installer(script, build, account):
         assert_installed(solo)
         install(True, owner=solo, source=solo_build)
         # Supplementary membership and another account's primary group.
-        for change, undo, member in ((["--append", "--groups", "dwtop-solo"], ["--groups", ""], "dwtop-member"),
-                                     (["--gid", "dwtop-solo"], ["--gid", "nogroup"], "dwtop-peer")):
+        for change, undo, member in ((["--append", "--groups", "dftop-solo"], ["--groups", ""], "dftop-member"),
+                                     (["--gid", "dftop-solo"], ["--gid", "nogroup"], "dftop-peer")):
             subprocess.run(["usermod", *change, member], check=True)
             install(False, owner=solo, source=solo_build, expect=member)
             install(True, shared, owner=solo, source=solo_build)
@@ -787,11 +787,11 @@ def main():
         make_home(account)
         # The helper may scan the test tree only because it is listed here.
         write_scan_roots(f"# test root\n{HOME}\n")
-        with tempfile.TemporaryDirectory(prefix="dwtop-helper-test-") as directory:
+        with tempfile.TemporaryDirectory(prefix="dftop-helper-test-") as directory:
             # Source ownership is checked by the real installer; allow nobody to
             # traverse the test staging directory without making it writable.
             os.chmod(directory, 0o755)
-            build = Path(directory) / "dwtop-collector"
+            build = Path(directory) / "dftop-collector"
             shutil.copy2(helper_binary, build)
             os.chown(build, account.pw_uid, account.pw_gid)
             # Popen(user=...) changes credentials but inherits root's environment.

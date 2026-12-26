@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise Setup and persisted preferences through the real terminal UI.
 
-Run without root: python3 tests/setup.py target/release/dwtop
+Run without root: python3 tests/setup.py target/release/dftop
 Every process uses a temporary XDG directory and its own pseudo-terminal.
 """
 
@@ -178,7 +178,7 @@ DEFAULTS = {
 
 
 def persistence_and_overrides(binary, config_home):
-    path = config_home / "dwtop/config.json"
+    path = config_home / "dftop/config.json"
     with Terminal(binary, config_home) as terminal:
         assert not path.exists(), "opening the monitor unexpectedly wrote settings"
         assert b"Settings:" not in terminal.output, "missing settings should silently use defaults"
@@ -219,7 +219,7 @@ def persistence_and_overrides(binary, config_home):
         terminal.expect(b"Saved ")
         mark = terminal.send(F10)
         terminal.expect(b"MOUNT", mark)
-        assert terminal.child.poll() is None, "F10 in Setup unexpectedly quit dwtop"
+        assert terminal.child.poll() is None, "F10 in Setup unexpectedly quit dftop"
         terminal.quit()
 
     before = path.read_bytes()
@@ -242,17 +242,17 @@ def persistence_and_overrides(binary, config_home):
     assert not stderr, f"unexpected warning with CLI overrides: {stderr}"
     assert json.loads(stdout)["home"]["root"] == "/srv", "--home-path did not override"
     stdout, _ = run_once(binary, config_home, "--interval", "0.1", "--device", "/dev/nvme0n1")
-    assert stdout.startswith("dwtop DEMO  nvme0n1"), "--device did not override the saved choice"
+    assert stdout.startswith("dftop DEMO  nvme0n1"), "--device did not override the saved choice"
     assert path.read_bytes() == before, "temporary CLI overrides overwrote saved preferences"
     print("PASS Setup: F2 edits incl. home path, F12 persistence, F10 returns, restart and CLI overrides")
 
 
 def overrides_not_persisted(binary, config_home):
-    path = config_home / "dwtop/config.json"
+    path = config_home / "dftop/config.json"
     path.parent.mkdir(mode=0o700, parents=True)
     original = {
         "version": 1,
-        "device": "dwtop-gone",
+        "device": "dftop-gone",
         "interval_ms": 1000,
         "history_seconds": 120,
         "color": True,
@@ -264,7 +264,7 @@ def overrides_not_persisted(binary, config_home):
                  "--sort", "write", "--home-path", "/srv")
     with Terminal(binary, config_home, arguments, NO_COLOR="1") as terminal:
         terminal.expect(b"unknown keys")
-        terminal.expect(b"Saved device dwtop-gone unavailable")
+        terminal.expect(b"Saved device dftop-gone unavailable")
         # Saving without changes keeps every file value, despite CLI overrides,
         # NO_COLOR and the automatic fallback for the missing device.
         before = path.read_bytes()
@@ -289,7 +289,7 @@ def overrides_not_persisted(binary, config_home):
 
 
 def german_interface(binary, config_home):
-    path = config_home / "dwtop/config.json"
+    path = config_home / "dftop/config.json"
     with Terminal(binary, config_home, ready="Fokus".encode(), LC_ALL=None, LANG="de_DE.UTF-8") as terminal:
         terminal.expect("Hilfe".encode())
         terminal.expect("Speichern".encode())
@@ -319,7 +319,7 @@ def german_interface(binary, config_home):
 
 def disk_overview(binary, config_home):
     """All disks are visible at once; the new overview options persist."""
-    path = config_home / "dwtop/config.json"
+    path = config_home / "dftop/config.json"
     with Terminal(binary, config_home) as terminal:
         # Unchanged (blank) cells are not redrawn, so look for space-free text.
         for text in (b"Disks", b"nvme0n1", b"nvme1n1", b"sda", b"sdb", b"mounted]", b"100%",
@@ -397,7 +397,7 @@ def views_and_home(binary, config_home):
 
 
 def malformed_settings(binary, config_home):
-    path = config_home / "dwtop/config.json"
+    path = config_home / "dftop/config.json"
     path.parent.mkdir(mode=0o700, parents=True)
     original = b'{"show_idle": true, this is deliberately incomplete\n'
     path.write_bytes(original)
@@ -422,18 +422,18 @@ def malformed_settings(binary, config_home):
 
 
 def vanished_device(binary, config_home):
-    path = config_home / "dwtop/config.json"
+    path = config_home / "dftop/config.json"
     path.parent.mkdir(mode=0o700, parents=True)
-    path.write_text(json.dumps({"version": 1, "device": "dwtop-gone"}))
+    path.write_text(json.dumps({"version": 1, "device": "dftop-gone"}))
     path.chmod(0o600)
     original = path.read_bytes()
     stdout, stderr = run_once(binary, config_home, "--interval", "0.1")
-    assert "Saved device dwtop-gone unavailable" in stderr, "missing device had no warning"
+    assert "Saved device dftop-gone unavailable" in stderr, "missing device had no warning"
     assert "automatic selection" in stderr, "device warning did not explain the fallback"
     assert "nvme0n1" in stdout.splitlines()[0], "missing device did not use the demo default"
     assert path.read_bytes() == original, "automatic fallback overwrote the saved device"
     result = subprocess.run(
-        [str(binary), "--demo", "--once", "--device", "dwtop-gone"],
+        [str(binary), "--demo", "--once", "--device", "dftop-gone"],
         env=environment(config_home), capture_output=True, text=True, timeout=3, check=False,
     )
     assert result.returncode != 0 and "does not exist" in result.stderr, result
@@ -442,9 +442,9 @@ def vanished_device(binary, config_home):
 
 def main():
     if len(sys.argv) != 2:
-        raise SystemExit("Usage: python3 tests/setup.py /path/to/dwtop")
+        raise SystemExit("Usage: python3 tests/setup.py /path/to/dftop")
     binary = Path(sys.argv[1]).resolve(strict=True)
-    with tempfile.TemporaryDirectory(prefix="dwtop-setup-test-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="dftop-setup-test-") as temporary:
         root = Path(temporary)
         persistence_and_overrides(binary, root / "preferences")
         overrides_not_persisted(binary, root / "overrides")

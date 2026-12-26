@@ -1,5 +1,5 @@
 const root = document.documentElement;
-const STORAGE = { theme: 'dwtop-theme', lang: 'dwtop-lang' };
+const STORAGE = { theme: 'dftop-theme', lang: 'dftop-lang' };
 
 function writeStored(key, value) {
   try {
@@ -13,8 +13,8 @@ function writeStored(key, value) {
 // English is the source text in index.html; German replaces it at runtime.
 const UI = {
   en: {
-    title: 'dwtop — your space, in view',
-    description: "dwtop is a Linux terminal space monitor. Watch used and free space, disk fill history and directory growth. Open the separate I/O view for disk activity and processes.",
+    title: 'dftop — your space, in view',
+    description: "dftop is a Linux terminal space monitor. Watch used and free space, disk fill history and directory growth. Open the separate I/O view for disk activity and processes.",
     copyCommands: 'Copy commands',
     copied: 'Copied!',
     pressCopy: 'Press Ctrl/Cmd+C',
@@ -28,8 +28,8 @@ const UI = {
     otherLanguage: { code: 'DE', lang: 'de', label: 'Auf Deutsch umschalten' },
   },
   de: {
-    title: 'dwtop — dein Speicherplatz im Blick',
-    description: "dwtop ist ein Speichermonitor für das Linux-Terminal. Belegter und freier Platz, Füllstandsverlauf und Verzeichniswachstum. Datenträgeraktivität und Prozesse stehen in der separaten I/O-Ansicht.",
+    title: 'dftop — dein Speicherplatz im Blick',
+    description: "dftop ist ein Speichermonitor für das Linux-Terminal. Belegter und freier Platz, Füllstandsverlauf und Verzeichniswachstum. Datenträgeraktivität und Prozesse stehen in der separaten I/O-Ansicht.",
     copyCommands: 'Befehle kopieren',
     copied: 'Kopiert!',
     pressCopy: 'Strg/Cmd+C drücken',
@@ -46,14 +46,14 @@ const UI = {
 
 const DE = {
   skip: 'Zum Inhalt springen',
-  homeLabel: 'dwtop Startseite',
+  homeLabel: 'dftop Startseite',
   navLabel: 'Hauptnavigation',
-  navInside: 'Blick in dwtop',
+  navInside: 'Blick in dftop',
   navInstall: 'Installation',
   intro: '<span class="status-dot" aria-hidden="true"></span>Zu Hause in deinem Terminal.',
   heroTitle: "Dein Speicher.<br>Klar im Blick.",
   heroDescription: "Behalte belegten und freien Platz auf deinen Datenträgern im Blick. Verfolge Füllstände im Zeitverlauf und finde wachsende Verzeichnisse. Ein Speichermonitor für das Linux-Terminal mit dem vertrauten Gefühl von htop und nvtop.",
-  getDwtop: 'dwtop holen <span aria-hidden="true">↗</span>',
+  getDftop: 'dftop holen <span aria-hidden="true">↗</span>',
   closerLook: 'Genauer hinsehen',
   heroFacts: 'Gebaut in Rust <span aria-hidden="true">/</span> Gemacht für Linux <span aria-hidden="true">/</span> GPLv3-Lizenz',
   read: '<i class="rd-dot" aria-hidden="true"></i>Lesen',
@@ -61,7 +61,7 @@ const DE = {
   util: '<i class="io-dot" aria-hidden="true"></i>IO',
   fill: '<i class="us-dot" aria-hidden="true"></i>Füllstand',
   compactView: 'Jede Platte, eine Ansicht.',
-  heroAlt: "Echte dwtop-Speicheransicht mit Füllständen und Verlauf über der Dateisystemtabelle",
+  heroAlt: "Echte dftop-Speicheransicht mit Füllständen und Verlauf über der Dateisystemtabelle",
   demoCaption: 'Echte Terminalausgabe. Demodaten.',
   watchRun: 'Im Einsatz ansehen <span aria-hidden="true">▷</span>',
   capabilitiesLabel: 'Überwachungsfunktionen',
@@ -72,8 +72,8 @@ const DE = {
   signal3Title: "I/O bei Bedarf prüfen.",
   signal3Text: "Datenträgeraktivität und Prozessraten in einer eigenen Ansicht.",
   insideTitle: "Jeder Datenträger.<br>Platz im Blick.",
-  insideText: "dwtop startet mit dem Speicherplatz: Füllstände, Verlauf und Dateisysteme. In Home verfolgst du wachsende Verzeichnisse, in der I/O-Ansicht prüfst du Lese- und Schreibraten sowie Prozesse. dwtop passt sich bis hinunter zu einem Terminal mit 36 × 16 Zeichen an.",
-  tablistLabel: 'dwtop-Ansichten erkunden',
+  insideText: "dftop startet mit dem Speicherplatz: Füllstände, Verlauf und Dateisysteme. In Home verfolgst du wachsende Verzeichnisse, in der I/O-Ansicht prüfst du Lese- und Schreibraten sowie Prozesse. dftop passt sich bis hinunter zu einem Terminal mit 36 × 16 Zeichen an.",
+  tablistLabel: 'dftop-Ansichten erkunden',
   'tab-disks-title': "Speicherplatz",
   'tab-disks-text': "Belegt, frei und Füllstandsverlauf. Dateisysteme darunter.",
   'tab-home-title': "Wachstum in Home",
@@ -85,15 +85,15 @@ const DE = {
   shortcut2: "<kbd>F4</kbd> Speicher, Home oder I/O wählen",
   shortcut3: '<kbd>/</kbd> Tabelle durchsuchen',
   shortcut4: '<kbd>F12</kbd> Einstellungen speichern',
-  disksAlt: "dwtop im DEMO-Modus mit Speicherplatz, Füllstandsverlauf und Dateisystembelegung",
+  disksAlt: "dftop im DEMO-Modus mit Speicherplatz, Füllstandsverlauf und Dateisystembelegung",
   ioAlt: "Echte sekundäre I/O-Ansicht mit Lese- und Schreibanzeigen, Aktivitätsgraphen und Prozess-I/O",
   homeAlt: "Echte Home-Ansicht mit Verzeichnisgrößen und Wachstum seit dem vorigen und ersten Scan",
   screenCaption: 'Native Terminalfarben. Englisch oder Deutsch. Dein Theme kommt mit.',
-  installTitle: 'Einmal einrichten.<br>Dann einfach dwtop.',
-  installText: 'Aus dem Quellcode bauen und in dein Benutzerverzeichnis installieren. dwtop läuft sofort als normaler Benutzer; der optionale Helfer ergänzt die Prozesse aller Benutzer und die Verzeichnisgrößen unter freigegebenen Wurzeln (Standard <code>/home</code>). So oder so startest du <code>dwtop</code> ohne sudo.',
+  installTitle: 'Einmal einrichten.<br>Dann einfach dftop.',
+  installText: 'Aus dem Quellcode bauen und in dein Benutzerverzeichnis installieren. dftop läuft sofort als normaler Benutzer; der optionale Helfer ergänzt die Prozesse aller Benutzer und die Verzeichnisgrößen unter freigegebenen Wurzeln (Standard <code>/home</code>). So oder so startest du <code>dftop</code> ohne sudo.',
   requirements: 'Du brauchst Linux und Rust 1.88+. Die Befehle hier gelten für Ubuntu 24.04 oder neuer.',
   adminSummary: 'Was macht der optionale Helfer?',
-  adminText: 'Ohne ihn zeigt dwtop deine eigenen Prozesse und die Verzeichnisse, die du lesen darfst, und sagt, wie viele Prozesse verborgen sind. Die Einrichtung des Helfers erfordert einmalig eine Authentifizierung als Administrator und installiert einen root-eigenen Collector mit nur <code>cap_dac_read_search</code> und <code>cap_sys_ptrace</code>. Mitglieder deiner primären Gruppe sehen dann das Speicher-I/O aller Prozesse und die Namen und Größen der Verzeichnisse unter den Scan-Wurzeln, die ein Administrator in <code>/etc/dwtop/scan-roots</code> einträgt (Standard <code>/home</code>), nie Dateinamen oder Inhalte. Eine geteilte primäre Gruppe lehnt die Einrichtung ohne ausdrückliche Zustimmung ab, und wer sich als Administrator authentifiziert, muss deinem Checkout vertrauen, denn root installiert den von dir gebauten Helfer. Die Terminal-Oberfläche selbst erhält nie Rechte. Eine ungültige Richtlinie wird abgewiesen; nur wenn <code>/etc/dwtop/scan-roots</code> fehlt, gilt <code>/home</code> als Standard.',
+  adminText: 'Ohne ihn zeigt dftop deine eigenen Prozesse und die Verzeichnisse, die du lesen darfst, und sagt, wie viele Prozesse verborgen sind. Die Einrichtung des Helfers erfordert einmalig eine Authentifizierung als Administrator und installiert einen root-eigenen Collector mit nur <code>cap_dac_read_search</code> und <code>cap_sys_ptrace</code>. Mitglieder deiner primären Gruppe sehen dann das Speicher-I/O aller Prozesse und die Namen und Größen der Verzeichnisse unter den Scan-Wurzeln, die ein Administrator in <code>/etc/dftop/scan-roots</code> einträgt (Standard <code>/home</code>), nie Dateinamen oder Inhalte. Eine geteilte primäre Gruppe lehnt die Einrichtung ohne ausdrückliche Zustimmung ab, und wer sich als Administrator authentifiziert, muss deinem Checkout vertrauen, denn root installiert den von dir gebauten Helfer. Die Terminal-Oberfläche selbst erhält nie Rechte. Eine ungültige Richtlinie wird abgewiesen; nur wenn <code>/etc/dftop/scan-roots</code> fehlt, gilt <code>/home</code> als Standard.',
   helperLink: 'Lies, wie der Helfer funktioniert',
   accessNote: 'Open Source unter der GNU GPLv3 oder neuer. Zum Klonen ist kein GitHub-Konto nötig.',
   installHeading: 'Aus dem Quellcode installieren',
@@ -105,10 +105,10 @@ const DE = {
   detailsText1: "Belegter und freier Platz stammen aus eingehängten Dateisystemen, über Partitionen, LUKS, LVM und MD ihren Datenträgern zugeordnet. Verzeichnisscans bleiben auf einem Dateisystem und verfolgen Wachstum innerhalb der Sitzung, ohne Dateiinhalte zu lesen.",
   detailsText2: "Unvollständige Scans und nicht verfügbare Daten bleiben sichtbar. Die separate I/O-Ansicht nutzt Datenträger- und Prozesszähler des Kernels; Prozess-I/O lässt sich keinem Gerät zuordnen, und zwischen Aktualisierungen beendete Prozesse erscheinen nicht.",
   measurementsLink: 'Die Messwerte verstehen',
-  videoLabel: "Echte dwtop-DEMO-Aufnahme von Speicher, Wachstum in Home und dem I/O-Untermenü",
+  videoLabel: "Echte dftop-DEMO-Aufnahme von Speicher, Wachstum in Home und dem I/O-Untermenü",
   videoCaption: "Speicherübersicht, Wachstum in Home und das I/O-Untermenü in einer echten Terminalaufnahme. Synthetische DEMO-Daten.",
   closingTitle: "Ein kleines Fenster<br>in deinen Speicherplatz.",
-  makeRoom: 'Platz für dwtop schaffen <span aria-hidden="true">↗</span>',
+  makeRoom: 'Platz für dftop schaffen <span aria-hidden="true">↗</span>',
   topLabel: 'Zurück nach oben',
   madeBy: 'Gemacht von <a href="https://itmitalles.de">itmitalles</a>. Inspiriert von <a href="https://github.com/htop-dev/htop">htop</a> und <a href="https://github.com/Syllo/nvtop">nvtop</a>. Das Gegenstück für Datenträger zu <a href="https://nettop.wutz.io">nwtop</a>.',
   sourceDocs: 'Quellcode &amp; Dokumentation',

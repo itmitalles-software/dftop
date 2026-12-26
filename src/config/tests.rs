@@ -22,7 +22,7 @@ impl TestDirectory {
     fn new() -> Self {
         let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
         let path = env::temp_dir().join(format!(
-            "dwtop-config-test-{}-{sequence}",
+            "dftop-config-test-{}-{sequence}",
             std::process::id()
         ));
         DirBuilder::new().mode(0o700).create(&path).unwrap();
@@ -30,7 +30,7 @@ impl TestDirectory {
     }
 
     fn config(&self) -> ConfigFile {
-        ConfigFile::at(self.0.join("dwtop/config.json"))
+        ConfigFile::at(self.0.join("dftop/config.json"))
     }
 }
 
@@ -251,7 +251,7 @@ fn language_defaults_to_auto_and_older_files_stay_compatible() {
 #[test]
 fn root_refuses_settings_below_another_users_directory() {
     let directory = TestDirectory::new();
-    let nested = directory.0.join("missing/dwtop");
+    let nested = directory.0.join("missing/dftop");
     // Ordinary users are never affected by the root-only refusal.
     assert!(refuse_foreign_directory_as_root(&nested, 1000).is_ok());
     let owner = fs::metadata(&directory.0).unwrap().uid();

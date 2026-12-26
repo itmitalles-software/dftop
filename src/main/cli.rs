@@ -2,8 +2,8 @@
 
 use anyhow::Result;
 use clap::{Parser, ValueEnum};
-use dwtop::config::{Settings, SortKey, View};
-use dwtop::{diskstats, scanner};
+use dftop::config::{Settings, SortKey, View};
+use dftop::{diskstats, scanner};
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
 pub(super) enum SortArg {

@@ -73,14 +73,14 @@ contains the only synthetic data, used by explicit `--demo` and tests.
 `config.rs` owns versioned preferences, XDG paths and atomic private writes;
 CLI options, `NO_COLOR` and the unavailable-device fallback change only a
 runtime copy, and F12 saves the file values plus fields the user touched.
-Configuration is stored in `dwtop/config.json`; malformed or unsafe files are
+Configuration is stored in `dftop/config.json`; malformed or unsafe files are
 preserved and reported, and saving preserves unknown fields.
 `i18n.rs` provides English/German UI text; CLI, stderr and JSON stay English.
 `shutdown.rs` turns SIGINT/SIGTERM/SIGHUP into cooperative exits so the
 terminal is always restored. A hung-up terminal (POLLHUP/POLLERR on stdin)
 ends the monitor like SIGHUP: `run()` polls stdin itself before letting
 crossterm read, because crossterm 0.29 retries reads that return end of file
-forever; a `dwtop-hangup` watchdog thread exits after two seconds if a
+forever; a `dftop-hangup` watchdog thread exits after two seconds if a
 hangup slips into that window, and the dead terminal is not written to on exit; `ratatui::init` restores it on panics.
 
 `collector.rs` samples everything for one snapshot: `diskstats.rs` parses
@@ -147,7 +147,7 @@ Direct collection also detects hidepid: stat EACCES counts as unreadable,
 while invisible processes have no fabricated total. The TUI warns even when
 the kernel hides enumeration; gid exemptions retain the kernel's behavior.
 
-`scanner.rs` runs the home scan in a `dwtop-scan` thread (idle I/O priority,
+`scanner.rs` runs the home scan in a `dftop-scan` thread (idle I/O priority,
 nice 10, only DAC_READ_SEARCH). It walks with fdopendir/readdir, fstatat
 (AT_SYMLINK_NOFOLLOW) and openat (O_DIRECTORY|O_NOFOLLOW), re-checks dev/inode
 after opening, skips other filesystems, dedupes hard links in a bounded set and
@@ -172,7 +172,7 @@ bytes) identifies paths for growth/navigation. Legacy helper nodes fall back to
 their names. Breadcrumbs use display names, and new trees truncate navigation
 to the deepest surviving prefix. `RootPolicy` decides how roots
 open: `Follow` (UI, like du) or `Allowed` (helper: roots from the root-owned
-`/etc/dwtop/scan-roots`; `/home` is the default only when `/etc/dwtop/scan-roots`
+`/etc/dftop/scan-roots`; `/home` is the default only when `/etc/dftop/scan-roots`
 is safely absent. Policy reads probe beyond 64 KiB and
 reject oversized files, invalid UTF-8, invalid paths and more than 64 roots in
 their entirety. A selected policy disappearing during loading denies scans
@@ -189,7 +189,7 @@ across both source switches, including asynchronous/pause-delayed trees. Growth
 always measures allocated blocks; apparent-size headers disclose this. Home and
 helper errors carry kinds that `i18n.rs` translates.
 
-`helper.rs` and `bin/dwtop-collector.rs` implement the optional root-owned
+`helper.rs` and `bin/dftop-collector.rs` implement the optional root-owned
 helper: fixed path and ownership checks, cleared environment, `--stdio` only,
 versioned newline-delimited JSON with request (8704 bytes, including worst-case
 path escaping) and response (32 MiB) bounds. Outgoing requests are checked
@@ -208,7 +208,7 @@ formats units.
 
 The public project website is a dependency-free static site in `site/`, deployed
 by `.github/workflows/pages.yml` from `main`, independently of the Rust CI. Only
-`site/` is uploaded to Pages; the custom domain is `disktop.wutz.io` (`site/CNAME`)
+`site/` is uploaded to Pages; the custom domain is `dftop.wutz.io` (`site/CNAME`)
 and each deployment probes the public HTTPS endpoint. The site uses local fonts
 and explicit DEMO captures as intentional public product assets; local QA
 evidence stays outside Git.

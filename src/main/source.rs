@@ -3,12 +3,12 @@
 #[cfg(test)]
 use anyhow::bail;
 use anyhow::{Context, Result};
-use dwtop::collector::{Collector, HomeScan};
-use dwtop::demo;
-use dwtop::helper::Client;
-use dwtop::i18n::Lang;
-use dwtop::model::{HomeErrorKind, HomeRequest, Snapshot};
-use dwtop::shutdown::SignalGuard;
+use dftop::collector::{Collector, HomeScan};
+use dftop::demo;
+use dftop::helper::Client;
+use dftop::i18n::Lang;
+use dftop::model::{HomeErrorKind, HomeRequest, Snapshot};
+use dftop::shutdown::SignalGuard;
 use std::time::Instant;
 
 pub(super) enum Source {

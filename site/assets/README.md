@@ -1,15 +1,15 @@
 # Public site assets
 
-`dwtop-demo.png` shows the default dwtop Space view. `dwtop-home.png` shows
-directory sizes and growth; `dwtop-io.png` shows the secondary I/O view.
-`dwtop-demo.mp4` demonstrates Space, Home (including navigation into a
+`dftop-demo.png` shows the default dftop Space view. `dftop-home.png` shows
+directory sizes and growth; `dftop-io.png` shows the secondary I/O view.
+`dftop-demo.mp4` demonstrates Space, Home (including navigation into a
 directory), the view menu, I/O, return to Space, and F2 Setup.
 
 All terminal media show the real release binary in explicit `--demo` mode at
 120 × 36 after the 60-second history has filled. Disks, rates, fill levels,
 processes and directories are synthetic. These are deliberate public product
 assets, not live captures or desktop screenshots. Media was refreshed in
-[issue #18](https://github.com/itmitalles-software/dwtop/issues/18).
+[issue #18](https://github.com/itmitalles-software/dftop/issues/18).
 
 They were made by running the release binary in a pseudo-terminal with an empty
 config directory and `LANG=en_US.UTF-8`, rendering the pyte screen buffer with
