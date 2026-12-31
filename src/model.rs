@@ -112,7 +112,7 @@ impl DeviceUsage {
     pub fn percent(&self) -> Option<f64> {
         let used = self.used_bytes as f64;
         let room = used + self.available_bytes as f64;
-        (self.filesystems > 0 && room > 0.0).then(|| used / room * 100.0)
+        (self.filesystems > 0 && room > 0.0).then_some(used / room * 100.0)
     }
 
     /// Sum the filesystems backed by any of `members` (a device and its
@@ -301,7 +301,7 @@ impl Filesystem {
     pub fn use_percent(&self) -> Option<f64> {
         let used = self.used_bytes? as f64;
         let available = self.available_bytes? as f64;
-        (used + available > 0.0).then(|| used / (used + available) * 100.0)
+        (used + available > 0.0).then_some(used / (used + available) * 100.0)
     }
 
     pub fn inode_percent(&self) -> Option<f64> {
