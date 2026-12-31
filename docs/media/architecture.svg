@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="540" viewBox="0 0 1200 540" role="img" aria-labelledby="arch-title arch-desc">
+  <title id="arch-title">dftop Architecture Overview</title>
+  <desc id="arch-desc">Three-layer architecture diagram showing Linux kernel and filesystem sources, the bounded collector and optional privilege-separated dftop-collector helper, and the unprivileged ratatui terminal UI and CLI outputs.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0d1117"/>
+      <stop offset="100%" stop-color="#161b22"/>
+    </linearGradient>
+    <marker id="arrowCyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#92c9dc"/>
+    </marker>
+    <marker id="arrowMagenta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#e0a6ee"/>
+    </marker>
+    <marker id="arrowGreen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#7ee787"/>
+    </marker>
+  </defs>
+
+  <!-- Outer card -->
+  <rect x="2" y="2" width="1196" height="536" rx="16" fill="url(#bg)" stroke="#30363d" stroke-width="2"/>
+
+  <!-- Header -->
+  <g font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="36" y="44" font-size="22" font-weight="700" fill="#f0f6fc">dftop System Architecture &amp; Privilege Boundary</text>
+    <text x="36" y="68" font-size="13.5" fill="#8b949e">Bounded kernel collectors feed immutable snapshots to the unprivileged terminal UI and CLI outputs.</text>
+    <text x="1164" y="44" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#92c9dc">protocol v1 &#xB7; NDJSON/stdio</text>
+  </g>
+  <line x1="36" y1="84" x2="1164" y2="84" stroke="#21262d" stroke-width="1.5"/>
+
+  <!-- Column 1: Kernel & Storage Sources (x=36, w=282) -->
+  <g transform="translate(36, 108)">
+    <rect x="0" y="0" width="282" height="390" rx="12" fill="#10161f" stroke="#2d3a4b" stroke-width="1.5"/>
+    <rect x="0" y="0" width="282" height="38" rx="12" fill="#182230"/>
+    <rect x="0" y="24" width="282" height="14" fill="#182230"/>
+    <text x="16" y="24" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#92c9dc">1. LINUX KERNEL &amp; STORAGE</text>
+
+    <g transform="translate(14, 54)" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.8">
+      <rect x="0" y="0" width="254" height="48" rx="7" fill="#0d1117" stroke="#30363d"/>
+      <text x="11" y="19" font-size="11.5" fill="#f0f6fc" font-weight="700">/proc/diskstats</text>
+      <text x="11" y="36" fill="#8b949e">512 B sectors &#xB7; 32-bit tick wrap</text>
+
+      <rect x="0" y="60" width="254" height="48" rx="7" fill="#0d1117" stroke="#30363d"/>
+      <text x="11" y="79" font-size="11.5" fill="#f0f6fc" font-weight="700">/sys/block &amp; /sys/fs/btrfs</text>
+      <text x="11" y="96" fill="#8b949e">partitions, holders, slaves</text>
+
+      <rect x="0" y="120" width="254" height="48" rx="7" fill="#0d1117" stroke="#30363d"/>
+      <text x="11" y="139" font-size="11.5" fill="#f0f6fc" font-weight="700">mountinfo &#xB7; /proc/swaps</text>
+      <text x="11" y="156" fill="#8b949e">statvfs() &#xB7; 500 ms budget</text>
+
+      <rect x="0" y="180" width="254" height="48" rx="7" fill="#0d1117" stroke="#30363d"/>
+      <text x="11" y="199" font-size="11.5" fill="#f0f6fc" font-weight="700">/proc/PID/task/TID/io</text>
+      <text x="11" y="216" fill="#8b949e">per-thread deltas &#xB7; hidepid</text>
+
+      <rect x="0" y="240" width="254" height="48" rx="7" fill="#0d1117" stroke="#30363d"/>
+      <text x="11" y="259" font-size="11.5" fill="#f0f6fc" font-weight="700">Home Tree (openat/readdir)</text>
+      <text x="11" y="276" fill="#8b949e">one FS &#xB7; O_NOFOLLOW &#xB7; sizes</text>
+
+      <rect x="0" y="300" width="254" height="32" rx="7" fill="#0d1117" stroke="#30363d"/>
+      <text x="11" y="320" font-size="11.2" fill="#f2cc60" font-weight="700">zpool list</text>
+      <text x="90" y="320" fill="#8b949e">(optional, unpriv.)</text>
+    </g>
+  </g>
+
+  <!-- Column 2: Collection & Privilege Boundary (x=370, w=398) -->
+  <g transform="translate(370, 108)">
+    <rect x="0" y="0" width="398" height="390" rx="12" fill="#10161f" stroke="#533d5c" stroke-width="1.5"/>
+    <rect x="0" y="0" width="398" height="38" rx="12" fill="#1d1826"/>
+    <rect x="0" y="24" width="398" height="14" fill="#1d1826"/>
+    <text x="16" y="24" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#e0a6ee">2. COLLECTOR &amp; PRIVILEGE BOUNDARY</text>
+
+    <!-- Collector core -->
+    <rect x="16" y="54" width="366" height="114" rx="8" fill="#0d1117" stroke="#30363d"/>
+    <text x="28" y="76" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#f0f6fc">collector.rs &#xB7; bounded adapters</text>
+    <text x="28" y="96" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.2" fill="#8b949e">&#x2022; WorkerPool&lt;R&gt;: 4 warm idle, max 64 threads</text>
+    <text x="28" y="114" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.2" fill="#8b949e">&#x2022; Pseudo-file read cap: 16 MiB (line-aligned)</text>
+    <text x="28" y="132" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.2" fill="#8b949e">&#x2022; Process JSON budget: 16 MiB (zero-alloc count)</text>
+    <text x="28" y="150" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.2" fill="#8b949e">&#x2022; Capacity dedup: block devs &amp; zfs:&lt;pool&gt; keys</text>
+
+    <!-- Optional helper box -->
+    <rect x="16" y="182" width="366" height="104" rx="8" fill="#17121e" stroke="#9e6eb0" stroke-dasharray="5,3"/>
+    <text x="28" y="204" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="700" fill="#e0a6ee">Optional: dftop-collector (0750 root:group)</text>
+    <text x="28" y="224" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.8" fill="#c9d1d9">&#x2022; Sampler: CAP_DAC_READ_SEARCH + CAP_SYS_PTRACE</text>
+    <text x="28" y="242" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.8" fill="#c9d1d9">&#x2022; Scanner: CAP_DAC_READ_SEARCH only &#xB7; NO_NEW_PRIVS</text>
+    <text x="28" y="260" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.8" fill="#8b949e">&#x2022; Policy: /etc/dftop/scan-roots (default /home)</text>
+    <text x="28" y="276" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.8" fill="#8b949e">&#x2022; Auto-fallback to direct unpriv. collector on error</text>
+
+    <!-- Scanner box -->
+    <rect x="16" y="300" width="366" height="74" rx="8" fill="#0d1117" stroke="#30363d"/>
+    <text x="28" y="321" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.8" font-weight="700" fill="#7ee787">dftop-scan thread (idle I/O, nice 10)</text>
+    <text x="28" y="340" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#8b949e">&#x2022; 20M entries &#xB7; 15 min &#xB7; 128 depth &#xB7; 20K nodes kept</text>
+    <text x="28" y="358" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#8b949e">&#x2022; 8 cached roots &#xB7; fair retention &#xB7; +PREV/+START</text>
+  </g>
+
+  <!-- Column 3: Unprivileged UI & CLI Outputs (x=834, w=330) -->
+  <g transform="translate(834, 108)">
+    <rect x="0" y="0" width="330" height="390" rx="12" fill="#10161f" stroke="#2d4c3b" stroke-width="1.5"/>
+    <rect x="0" y="0" width="330" height="38" rx="12" fill="#15261e"/>
+    <rect x="0" y="24" width="330" height="14" fill="#15261e"/>
+    <text x="16" y="24" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#7ee787">3. UNPRIVILEGED dftop CLIENT</text>
+
+    <rect x="16" y="54" width="298" height="84" rx="8" fill="#0d1117" stroke="#30363d"/>
+    <text x="28" y="76" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.8" font-weight="700" fill="#f0f6fc">App State &amp; Config</text>
+    <text x="28" y="96" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#8b949e">&#x2022; History ring (10&#x2013;600 s) &#xB7; gap-aware</text>
+    <text x="28" y="114" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#8b949e">&#x2022; ~/.config/dftop/config.json (atomic)</text>
+    <text x="28" y="130" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#8b949e">&#x2022; SignalGuard + hangup watchdog</text>
+
+    <!-- Views -->
+    <rect x="16" y="152" width="298" height="134" rx="8" fill="#0d1117" stroke="#30363d"/>
+    <text x="28" y="174" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="700" fill="#92c9dc">ratatui TUI (36&#xD7;16 &#x2192; 200&#xD7;60)</text>
+
+    <rect x="28" y="186" width="84" height="50" rx="5" fill="#172330" stroke="#92c9dc"/>
+    <text x="70" y="207" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#92c9dc">1 Space</text>
+    <text x="70" y="224" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="10" fill="#c9d1d9">fill + mounts</text>
+
+    <rect x="123" y="186" width="84" height="50" rx="5" fill="#211829" stroke="#e0a6ee"/>
+    <text x="165" y="207" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#e0a6ee">2 Home</text>
+    <text x="165" y="224" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="10" fill="#c9d1d9">dirs + growth</text>
+
+    <rect x="218" y="186" width="84" height="50" rx="5" fill="#18261e" stroke="#7ee787"/>
+    <text x="260" y="207" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#7ee787">3 I/O</text>
+    <text x="260" y="224" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="10" fill="#c9d1d9">RD/WR + PIDs</text>
+
+    <text x="28" y="258" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#8b949e">&#x2022; F2 Setup &#xB7; F6 Sort &#xB7; F3 Search &#xB7; EN/DE</text>
+    <text x="28" y="274" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#8b949e">&#x2022; Terminal ANSI palette &#xB7; NO_COLOR</text>
+
+    <!-- Non-interactive outputs -->
+    <rect x="16" y="300" width="298" height="74" rx="8" fill="#0d1117" stroke="#30363d"/>
+    <text x="28" y="321" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.8" font-weight="700" fill="#f2cc60">CLI &amp; Preview Modes</text>
+    <text x="28" y="340" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#8b949e">&#x2022; --once (stable English text report)</text>
+    <text x="28" y="358" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#8b949e">&#x2022; --json (v1 schema) &#xB7; --demo (synthetic)</text>
+  </g>
+
+  <!-- Connector Arrows -->
+  <line x1="318" y1="215" x2="368" y2="215" stroke="#92c9dc" stroke-width="2.2" marker-end="url(#arrowCyan)"/>
+  <text x="344" y="205" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#92c9dc">read</text>
+
+  <line x1="318" y1="340" x2="368" y2="340" stroke="#7ee787" stroke-width="2.2" marker-end="url(#arrowGreen)"/>
+
+  <line x1="768" y1="230" x2="832" y2="230" stroke="#e0a6ee" stroke-width="2.2" marker-end="url(#arrowMagenta)"/>
+  <text x="801" y="218" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#e0a6ee">&#x2264;32 MiB</text>
+  <text x="801" y="246" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#8b949e">10s max</text>
+
+  <!-- Footer legend inside card -->
+  <text x="36" y="520" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#6e7681">UI never holds elevated privileges &#xB7; Direct mode works without sudo &#xB7; Only directory names and sizes leave the scanner</text>
+</svg>
