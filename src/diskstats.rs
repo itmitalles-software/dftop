@@ -144,7 +144,7 @@ pub fn rates(previous: &Counters, current: &Counters, seconds: f64) -> Option<De
     let io_ms = ticks(previous.io_ms, current.io_ms)?;
     let weighted_ms = ticks(previous.weighted_ms, current.weighted_ms)?;
     let milliseconds = seconds * 1000.0;
-    let average = |ms: u64, count: u64| (count > 0).then(|| ms as f64 / count as f64);
+    let average = |ms: u64, count: u64| (count > 0).then_some(ms as f64 / count as f64);
     Some(DeviceRates {
         read_rate: (sectors_read.saturating_mul(SECTOR_BYTES)) as f64 / seconds,
         write_rate: (sectors_written.saturating_mul(SECTOR_BYTES)) as f64 / seconds,
@@ -187,9 +187,9 @@ pub fn aggregate<'a>(devices: impl IntoIterator<Item = &'a Device>) -> Option<De
     }
     if let Some(sum) = &mut total {
         let ios = sum.read_iops + sum.write_iops;
-        sum.await_ms = (ios > 0.0).then(|| weighted / ios);
-        sum.read_await_ms = (sum.read_iops > 0.0).then(|| read_weighted / sum.read_iops);
-        sum.write_await_ms = (sum.write_iops > 0.0).then(|| write_weighted / sum.write_iops);
+        sum.await_ms = (ios > 0.0).then_some(weighted / ios);
+        sum.read_await_ms = (sum.read_iops > 0.0).then_some(read_weighted / sum.read_iops);
+        sum.write_await_ms = (sum.write_iops > 0.0).then_some(write_weighted / sum.write_iops);
     }
     total
 }
